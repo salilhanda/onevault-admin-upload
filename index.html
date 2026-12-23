@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneVault Admin</title>
+<meta name="claude:search" content="Back-office admin console for the OneVault money app. An admin signs in, sees every user who signed up, opens a user to review and verify their profile, and views, edits or deletes their currency accounts, cards, linked cards and recipients. Dark sidebar navigation with a light workspace of tables and detail panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm, exact back-office tool · IDEA a bank's operations ledger · PICTURE the user table and detail panel themselves
+   COLOUR OneVault ink + white, orange accent for actions · TYPE Inter · LAYOUT dark sidebar, light workspace, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#F4F5F7,#0E0F12);--panel:light-dark(#FFFFFF,#16181C);--ink:light-dark(#08090B,#F2F3F5);--muted:light-dark(#626569,#9A9EA6);--line:light-dark(#E6E7EA,#262930);--soft:light-dark(#F6F6F6,#1D2026);--orange:#F2703B;--green:light-dark(#12693A,#4ADE80);--greenbg:light-dark(#E8F7EF,#12301F);--amber:light-dark(#B54708,#FBBF24);--amberbg:light-dark(#FFFAEB,#33270A);--red:light-dark(#D92D20,#F87171);--redbg:light-dark(#FEF3F2,#3A1414);--side:#08090B}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(1200px 600px at 20% -10%,#2a1a12 0%,transparent 60%),#08090B}
+.lcard{width:min(420px,100%);background:var(--panel);border-radius:20px;padding:32px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.3px}
+.mark{width:32px;height:32px;border-radius:9px;background:var(--orange);display:grid;place-items:center;color:#fff;font-weight:800}
+.lcard h1{font-size:26px;line-height:1.15;margin:22px 0 6px;letter-spacing:-.6px}
+.lcard p{color:var(--muted);margin:0 0 20px}
+label.f{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+.in{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 12px;font-size:16px}
+.in:focus{border-color:var(--orange);outline:none}
+.btn{height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;background:var(--ink);color:var(--panel);display:inline-flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
+.btn.sm{height:34px;padding:0 12px;font-size:13px;border-radius:8px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.ok{background:#12B76A;color:#fff}.btn.danger{background:var(--red);color:#fff}.btn.orange{background:var(--orange);color:#fff}
+.btn[disabled]{opacity:.5;cursor:default}
+.wide{width:100%;margin-top:20px}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:10px}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px;margin-top:18px}
+.seg button{flex:1;height:34px;border:0;border-radius:8px;background:transparent;font-size:13px;color:var(--muted);font-weight:500}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.hint{margin-top:18px;padding:12px;border-radius:10px;background:var(--soft);font-size:13px;color:var(--muted)}
+.hint b{color:var(--ink);font-weight:600}
+</style>
+<div id="login" class="login" hidden>
+  <form class="lcard" id="loginForm" novalidate>
+    <div class="brand"><span class="mark">O</span> OneVault Admin</div>
+    <h1>Sign in to the back office</h1>
+    <p>Review sign-ups, verify profiles and manage accounts and cards.</p>
+    <div class="seg" role="radiogroup" aria-label="Data source">
+      <button type="button" data-mode="demo" role="radio">Demo data</button>
+      <button type="button" data-mode="live" role="radio">Live (Supabase)</button>
+    </div>
+    <label class="f" for="lu">Username</label>
+    <input class="in" id="lu" autocomplete="username" inputmode="email" required>
+    <label class="f" for="lp">Password</label>
+    <input class="in" id="lp" type="password" autocomplete="current-password" required>
+    <div class="err" id="lerr" role="alert"></div>
+    <button class="btn wide" id="lbtn">Sign in</button>
+    <div class="hint" id="lhint"></div>
+  </form>
+</div>
+
+<style>
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.side .brand{padding:4px 8px 18px;color:#fff}
+.nav{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:10px;color:#A3A7AE;text-decoration:none;font-weight:500;border:0;background:transparent;width:100%;text-align:left}
+.nav:hover{background:#17191E;color:#fff}.nav.on{background:#1F2228;color:#fff}
+.nav .n{margin-left:auto;font-size:12px;background:var(--orange);color:#fff;border-radius:10px;padding:0 7px;line-height:18px}
+.side .foot{margin-top:auto;font-size:12px;color:#7A7F8A;padding:10px;border-top:1px solid #1F2228}
+.side .foot b{color:#fff;font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis}
+.main{padding:24px clamp(16px,3vw,36px) 48px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.top h2{font-size:26px;letter-spacing:-.6px;margin:0;line-height:1.15}
+.top .sp{flex:1}
+.pill{font-size:12px;border-radius:20px;padding:3px 10px;background:var(--soft);color:var(--muted);font-weight:500}
+.pill.demo{background:var(--amberbg);color:var(--amber)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.ph{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h3{margin:0;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{padding:16px}.stat .k{font-size:13px;color:var(--muted)}.stat .v{font-size:28px;font-weight:700;letter-spacing:-.8px;margin-top:4px;white-space:nowrap}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted,#667085)}.fld>span{font-weight:500}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px}
+.panel{overflow:hidden}.panel.scroll,.panel .scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:10px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:10px}
+.av{width:34px;height:34px;border-radius:50%;background:#C7D7FE;color:#1D2939;display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+.av.biz{border-radius:9px;background:#E9D7FE;color:#53389E}
+.type{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:6px;padding:2px 7px;white-space:nowrap;vertical-align:1px}
+.type svg{width:12px;height:12px}
+.t-biz{background:#F4EBFF;color:#6941C6}.t-per{background:#EFF8FF;color:#175CD3}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;border-radius:7px;padding:6px 12px;font:inherit;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink,#101828);box-shadow:0 1px 3px rgba(16,24,40,.1)}
+.seg .n{font-size:11px;color:var(--muted);margin-left:4px}
+.sub{color:var(--muted);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.c-ok{background:var(--greenbg);color:var(--green)}.c-wait{background:var(--amberbg);color:var(--amber)}.c-bad{background:var(--redbg);color:var(--red)}.c-off{background:var(--soft);color:var(--muted)}
+.search{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;width:min(320px,100%);font-size:15px}
+.sel{height:34px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 8px;font-size:13px}
+.cell-in{height:34px;border-radius:8px;border:1px solid var(--line);background:var(--soft);padding:0 8px;width:110px;font-size:13px}
+.cell-in.w{width:180px}
+.empty{padding:28px 16px;color:var(--muted);text-align:center}
+.scroll{overflow-x:auto}
+.head{display:flex;gap:16px;align-items:center;padding:18px;flex-wrap:wrap}
+.head .av{width:56px;height:56px;font-size:19px}
+.head h3{margin:0;font-size:20px;letter-spacing:-.4px}
+.tabs{display:flex;gap:4px;padding:0 12px;border-top:1px solid var(--line);overflow-x:auto}
+.tab{flex:none;border:0;background:transparent;padding:12px 10px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--orange)}
+.kv{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 16px;padding:16px;font-size:14px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px;padding:16px}
+.form label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+.note{margin:12px 16px;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--muted);font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#08090B;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:50}
+.modal{position:fixed;inset:0;background:rgba(8,9,11,.45);display:grid;place-items:center;padding:16px;z-index:40}
+.mcard{background:var(--panel);border-radius:16px;padding:22px;width:min(440px,100%)}
+.mcard h3{margin:0 0 6px;font-size:18px}.mcard p{margin:0 0 14px;color:var(--muted)}
+.mcard textarea{width:100%;min-height:80px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:10px}
+.mobnav{display:none}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .mobnav{display:flex;gap:6px;overflow-x:auto;background:var(--side);padding:10px 12px;position:sticky;top:0;z-index:5}
+  .mobnav .nav{width:auto;flex:none;height:34px}
+  .kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
+}
+</style>
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="brand"><span class="mark">O</span> OneVault Admin</div>
+    <nav id="nav"></nav>
+    <div class="foot">Signed in as<b id="who"></b><button class="nav" id="logout" style="margin-top:8px;padding:0">Log out</button></div>
+  </aside>
+  <div>
+    <div class="mobnav" id="mobnav"></div>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<div id="layer"></div>
+
+<script>
+{
+/* ------------------------------------------------------------------ config */
+// Supabase project of the OneVault app. The publishable key is public (it ships in the app too); admin access comes from
+// signing in with an account whose app_metadata.role is "admin" (see ADMIN_SETUP.md).
+const CONFIG = {
+  supabaseUrl: 'https://awbqfaqvnrcukypthfhd.supabase.co',
+  supabaseKey: 'sb_publishable_ZG_FGux_0KYOVkODoJNgTg_Chx_EcNH',
+  supabaseJs: ['./supabase.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'],
+};
+// Predefined admin login. Demo mode checks it here; for live mode create the same user in Supabase (ADMIN_SETUP.md).
+// Demo mode only (sample data kept in this browser). It is NOT the live admin password: live mode signs in to Supabase,
+// and that password is never written in this page.
+const ADMIN = { username: 'admin@onevault.app', password: 'demo-only' };
+const RATES = { EUR: 1, GBP: 1 / 0.86, USD: 1 / 1.08, CAD: 1 / 1.47 };
+// Only the claude.ai preview can't reach Supabase; any real host (Hatchable, localhost) defaults to Live.
+const inPreview = /(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname);
+
+/* ------------------------------------------------------------------ helpers */
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n, c) => `${Number(n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c || ''}`.trim();
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const nameOf = (u) => (u.kyb?.company?.name) || [u.kyc?.first_name, u.kyc?.last_name].filter(Boolean).join(' ') || u.email || 'Unnamed user';
+const initials = (s) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+const isBiz = (u) => u.account_type === 'business';
+const appOf = (u) => (isBiz(u) ? u.kyb : u.kyc);
+const ICON_BIZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg>';
+const ICON_PER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
+const typeChip = (u) => (isBiz(u) ? `<span class="type t-biz">${ICON_BIZ}Business</span>` : `<span class="type t-per">${ICON_PER}Personal</span>`);
+/** Business: the company, with the representative underneath. */
+const repOf = (u) => [u.kyb?.representative?.first_name, u.kyb?.representative?.last_name].filter(Boolean).join(' ');
+const statusOf = (u) => appOf(u)?.status || 'not_started';
+const STATUS = { approved: ['Verified', 'c-ok'], submitted: ['Pending review', 'c-wait'], in_progress: ['In progress', 'c-off'], not_started: ['Not started', 'c-off'], rejected: ['Rejected', 'c-bad'] };
+const chip = (s) => { const [t, c] = STATUS[s] || [s, 'c-off']; return `<span class="chip ${c}">${esc(t)}</span>`; };
+const CARD = { active: ['Active', 'c-ok'], blocked: ['Blocked', 'c-bad'], closed: ['Closed', 'c-off'], shipping: ['On the way', 'c-wait'] };
+const cardChip = (s) => { const [t, c] = CARD[s] || [s, 'c-off']; return `<span class="chip ${c}">${esc(t)}</span>`; };
+const toast = (msg) => { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2600); };
+function modal({ title, body, ok = 'Confirm', danger = false, note = false, notePlaceholder = '' }) {
+  return new Promise((resolve) => {
+    const l = $('#layer');
+    l.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mcard"><h3>${esc(title)}</h3><p>${esc(body)}</p>${note ? `<textarea id="mnote" placeholder="${esc(notePlaceholder)}"></textarea>` : ''}<div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="mno">Cancel</button><button class="btn ${danger ? 'danger' : ''}" id="myes">${esc(ok)}</button></div></div></div>`;
+    const done = (v) => { l.innerHTML = ''; resolve(v); };
+    $('#mno').onclick = () => done(null);
+    $('#myes').onclick = () => done(note ? ($('#mnote').value.trim() || '') : true);
+    l.querySelector('.modal').onclick = (e) => { if (e.target.classList.contains('modal')) done(null); };
+    (note ? $('#mnote') : $('#myes')).focus();
+  });
+}
+
+/* ------------------------------------------------------------------ demo data source */
+const DEMO_KEY = 'ov-admin-demo-v3';
+function demoSeed() {
+  const ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
+  const kyc = (first, last, status, extra = {}) => ({ first_name: first, last_name: last, title: 'Mr', date_of_birth: '14/08/1990', nationality: 'Cyprus', apartment: 'Flat 4', street: 'Makariou III Avenue 22', city: 'Nicosia', district: 'Nicosia', postal_code: '1065', country: 'Cyprus', tin: '12345678X', tax_residency: 'Cyprus', us_citizen: false, pep: false, employment_status: 'Employed', occupation_category: 'Information technology', occupation_sub_category: 'Software engineer', account_purpose: 'Salary and everyday spending', monthly_transactions: '11–30 per month', monthly_turnover: '€1,001 – €5,000', document_type: 'passport', document_number: 'K1234567', document_issue_date: '05/03/2021', status, submitted_at: status === 'not_started' ? null : ago(2), review_note: null, ...extra });
+  const card = (id, product, form, status, last4, holder, extra = {}) => ({ id, product, form, status, last4, expiry: '12/30', holder, nickname: holder, balance: 0, created_at: ago(20), ...extra });
+  return [
+    { id: 'u-salil', email: 'salil@onevault.com', phone: '+357 99560680', account_type: 'personal', created_at: ago(40), kyc: kyc('Salil', 'Handa', 'approved', { reviewed_at: ago(38) }),
+      accounts: [{ currency: 'EUR', iban: 'DE55 3704 0044 0532 0177 02', bic: 'OVBACY2NXXX', balance: 65631.69, status: 'active', opened_at: ago(40) }, { currency: 'GBP', iban: 'GB82 OVBA 6016 1331 9268 19', bic: 'OVBAGB2LXXX', balance: 3478.23, status: 'active', opened_at: ago(30) }, { currency: 'USD', iban: 'CY17 0020 0128 0000 0012 0052 7600', bic: 'OVBACY2NXXX', balance: 3478.23, status: 'active', opened_at: ago(20) }],
+      cards: [card('c1', 'debit', 'virtual', 'active', '4242', 'SALIL HANDA', { physical_ordered_at: ago(3) }), card('c2', 'prepaid', 'virtual', 'active', '7781', 'SALIL HANDA', { balance: 120 })],
+      linked: [{ id: 'l1', brand: 'visa', last4: '1881', nickname: 'Revolut', expiry: '09/28', kind: 'Debit' }],
+      recipients: [{ id: 'r1', kind: 'sepa', name: 'Harriet Campbell', iban: 'FR14 2004 1010 0505 0001 3M02 606', bank: 'BNP Paribas', currencies: ['EUR'] }, { id: 'r2', kind: 'swift', name: 'Sandy Cummings', iban: 'GB29 NWBK 6016 1331 9268 19', bank: 'NatWest', currencies: ['GBP'] }],
+      requests: [{ id: 'q1', kind: 'identity_document', status: 'pending', created_at: ago(1), details: { document_type: 'passport', document_number: 'P9876543', document_issue_date: '01/01/2024' } }] },
+    { id: 'u-maria', email: 'maria.kyriakou@gmail.com', phone: '+357 99112233', account_type: 'personal', created_at: ago(3), kyc: kyc('Maria', 'Kyriakou', 'submitted', { title: 'Ms', document_type: 'national_id', document_number: 'CY0091823' }),
+      accounts: [{ currency: 'EUR', iban: 'DE12 5001 0517 0648 4856 23', bic: 'OVBACY2NXXX', balance: 0, status: 'active', opened_at: ago(3) }], cards: [], linked: [], recipients: [], requests: [] },
+    { id: 'u-nikos', email: 'nikos@papadopoulos.co', phone: '+30 6912345678', account_type: 'personal', created_at: ago(6), kyc: kyc('Nikos', 'Papadopoulos', 'submitted', { nationality: 'Greece', country: 'Greece', city: 'Athens' }),
+      accounts: [{ currency: 'EUR', iban: 'DE44 5001 0517 5407 3234 11', bic: 'OVBACY2NXXX', balance: 0, status: 'active', opened_at: ago(6) }], cards: [], linked: [], recipients: [], requests: [] },
+    { id: 'u-zulu', email: 'finance@zulutrade.com', phone: '+357 22001122', account_type: 'business', created_at: ago(12), kyc: null,
+      kyb: { status: 'submitted', submitted_at: ago(1), company: { name: 'ZuluTrade Ltd', registration_number: 'HE 412345', incorporation_country: 'Cyprus' }, representative: { first_name: 'Elena', last_name: 'Charalambous' }, industry: 'Financial services', revenue_range: '€1m – €5m', director_stage: 'directors_approved',
+        members: [
+          { id: 'm-elena', party_id: 'rep', first_name: 'Elena', last_name: 'Charalambous', email: 'finance@zulutrade.com', roles: ['LR', 'Director'], review_status: 'approved', onboarding_status: 'approved', card_role: 'card_manager', user_id: 'u-zulu' },
+          { id: 'm-andreas', party_id: 'p1', first_name: 'Andreas', last_name: 'Georgiou', email: 'andreas@zulutrade.com', roles: ['Director', 'Shareholder'], review_status: 'approved', reviewed_at: ago(1), onboarding_status: 'pending', liveness_done_at: ago(0.5), id_document: { type: 'passport', number: 'K7781204', issue_date: '12-03-2022' }, card_role: 'none', user_id: 'x' },
+          { id: 'm-sofia', party_id: 'p2', first_name: 'Sofia', last_name: 'Ioannou', email: 'sofia@zulutrade.com', roles: ['Shareholder', 'UBO'], review_status: 'none', onboarding_status: 'email_sent', card_role: 'none', user_id: null },
+        ],
+        decisions: [] },
+      accounts: [{ currency: 'EUR', iban: 'DE89 3704 0044 0532 0130 00', bic: 'OVBACY2NXXX', balance: 125400, status: 'active', opened_at: ago(12) }, { currency: 'USD', iban: 'CY48 0020 0128 0000 0012 0052 7611', bic: 'OVBACY2NXXX', balance: 48200.5, status: 'active', opened_at: ago(10) }],
+      cards: [card('c3', 'debit', 'physical', 'active', '9012', 'ELENA CHARALAMBOUS')], linked: [], recipients: [{ id: 'r3', kind: 'swift', name: 'Global Imports Ltd', iban: 'GB33 BUKB 2020 1555 5555 55', bank: 'Barclays Bank', currencies: ['GBP'] }], requests: [] },
+    { id: 'u-ana', email: 'ana.silva@outlook.com', phone: '+351 912345678', account_type: 'personal', created_at: ago(18), kyc: kyc('Ana', 'Silva', 'rejected', { title: 'Mrs', nationality: 'Portugal', review_note: 'Passport photo is blurred. Please upload a clearer photo.' }),
+      accounts: [{ currency: 'EUR', iban: 'PT50 0002 0123 1234 5678 9015 4', bic: 'OVBACY2NXXX', balance: 0, status: 'frozen', opened_at: ago(18) }], cards: [], linked: [], recipients: [], requests: [] },
+    { id: 'u-omar', email: 'omar.h@gmail.com', phone: '+973 33445566', account_type: 'personal', created_at: ago(0.2), kyc: kyc('Omar', 'Haddad', 'in_progress', { nationality: 'Bahrain', document_number: '' }),
+      accounts: [], cards: [], linked: [], recipients: [], requests: [] },
+    { id: 'u-lena', email: 'lena.vogel@web.de', phone: '+49 15112345678', account_type: 'personal', created_at: ago(55), kyc: kyc('Lena', 'Vogel', 'approved', { nationality: 'Germany', country: 'Germany', city: 'Berlin' }),
+      accounts: [{ currency: 'EUR', iban: 'DE89 3704 0044 0532 0130 01', bic: 'OVBACY2NXXX', balance: 2310.4, status: 'active', opened_at: ago(55) }],
+      cards: [card('c4', 'debit', 'physical', 'blocked', '5530', 'LENA VOGEL'), card('c5', 'debit', 'virtual', 'active', '6612', 'LENA VOGEL')],
+      linked: [{ id: 'l2', brand: 'mastercard', last4: '4410', nickname: 'Commerzbank', expiry: '11/27', kind: 'Debit' }], recipients: [], requests: [] },
+  ];
+}
+const demo = {
+  users: [],
+  load() { try { const s = localStorage.getItem(DEMO_KEY); this.users = s ? JSON.parse(s) : demoSeed(); } catch { this.users = demoSeed(); } },
+  save() { try { localStorage.setItem(DEMO_KEY, JSON.stringify(this.users)); } catch { /* storage unavailable: keep in memory */ } },
+  reset() { this.users = demoSeed(); this.save(); },
+  u(id) { return this.users.find((x) => x.id === id); },
+  async signIn(user, pass) { if (user.trim().toLowerCase() !== ADMIN.username || pass !== ADMIN.password) throw new Error('Wrong username or password.'); return { email: ADMIN.username }; },
+  async signOut() {},
+  async list() { return this.users; },
+  async setStatus(id, status, note) { const a = appOf(this.u(id)); a.status = status; a.review_note = note || null; a.reviewed_at = new Date().toISOString(); this.save(); },
+  async updateApp(id, patch) { const u = this.u(id); Object.assign(appOf(u) || (u.kyc = {}), patch); this.save(); },
+  async updateProfile(id, patch) { Object.assign(this.u(id), patch); this.save(); },
+  async updateAccount(id, ccy, patch) { Object.assign(this.u(id).accounts.find((a) => a.currency === ccy), patch); this.save(); },
+  async deleteAccount(id, ccy) { const u = this.u(id); u.accounts = u.accounts.filter((a) => a.currency !== ccy); this.save(); },
+  async updateCard(id, cid, patch) { Object.assign(this.u(id).cards.find((c) => c.id === cid), patch); this.save(); },
+  async deleteCard(id, cid) { const u = this.u(id); u.cards = u.cards.filter((c) => c.id !== cid); this.save(); },
+  async deleteLinked(id, lid) { const u = this.u(id); u.linked = u.linked.filter((c) => c.id !== lid); this.save(); },
+  async updateRecipient(id, rid, patch) { Object.assign(this.u(id).recipients.find((r) => r.id === rid), patch); this.save(); },
+  async deleteRecipient(id, rid) { const u = this.u(id); u.recipients = u.recipients.filter((r) => r.id !== rid); this.save(); },
+  async reviewRequest(id, qid, status, note) {
+    const u = this.u(id); const q = u.requests.find((r) => r.id === qid); q.status = status; q.review_note = note || null;
+    if (status === 'approved') Object.assign(u.kyc, { document_type: q.details.document_type, document_number: q.details.document_number, document_issue_date: q.details.document_issue_date });
+    this.save();
+  },
+  async docUrl() { return null; },
+  async updateMember(id, mid, patch) { Object.assign(this.u(id).kyb.members.find((m) => m.id === mid), patch); this.save(); },
+  async setCardRole(id, mid, role) { this.u(id).kyb.members.find((m) => m.id === mid).card_role = role; this.save(); },
+  async deleteUser(id) { this.users = this.users.filter((u) => u.id !== id); this.save(); },
+  // Test bank accounts and payments (demo copies of 9-test-bank-accounts.sql).
+  banks: null, payments: null,
+  loadBanks() {
+    try { const b = JSON.parse(localStorage.getItem('ov-admin-banks-v1') || 'null'); if (b) { this.banks = b.banks; this.payments = b.payments; return; } } catch {}
+    this.banks = TEST_BANKS.map((b, i) => ({ ...b, id: `b${i + 1}`, created_at: new Date().toISOString() })); this.payments = [];
+  },
+  saveBanks() { try { localStorage.setItem('ov-admin-banks-v1', JSON.stringify({ banks: this.banks, payments: this.payments })); } catch {} },
+  async listBanks() { if (!this.banks) this.loadBanks(); return this.banks; },
+  async saveBank(id, data) { if (!this.banks) this.loadBanks(); if (id) Object.assign(this.banks.find((b) => b.id === id), data); else this.banks.push({ ...data, id: `b${Date.now()}`, created_at: new Date().toISOString() }); this.saveBanks(); },
+  async deleteBank(id) { this.banks = this.banks.filter((b) => b.id !== id); this.saveBanks(); },
+  async creditUser(bankId, iban, amount, note) {
+    const b = this.banks.find((x) => x.id === bankId);
+    const owner = this.users.find((u) => u.accounts.some((a) => a.iban.replace(/\s/g, '') === iban.replace(/\s/g, '')));
+    const acct = owner?.accounts.find((a) => a.iban.replace(/\s/g, '') === iban.replace(/\s/g, ''));
+    if (!acct) throw new Error('No OneVault account with that IBAN.');
+    if (acct.currency !== b.currency) throw new Error(`That OneVault account is in ${acct.currency}; this test account sends ${b.currency}.`);
+    if (b.balance < amount) throw new Error(`The test account only has ${money(b.balance, b.currency)}.`);
+    b.balance = Math.round((b.balance - amount) * 100) / 100; acct.balance = Math.round((acct.balance + amount) * 100) / 100;
+    this.payments.unshift({ id: `p${Date.now()}`, kind: 'bank-in', created_at: new Date().toISOString(), from: b.holder, from_iban: b.iban, to: nameOf(owner), to_iban: acct.iban, amount, currency: b.currency, rail: b.rail, note });
+    this.save(); this.saveBanks();
+  },
+  async listPayments() { if (!this.payments) this.loadBanks(); return this.payments; },
+};
+const TEST_BANKS = [
+  { holder: 'Lena Becker', iban: 'DE89 3704 0044 0532 0130 00', bic: 'COBADEFFXXX', bank: 'Commerzbank', address: 'Friedrichstraße 112, 10117 Berlin', country: 'Germany', currency: 'EUR', rail: 'SEPA', balance: 25000, email: 'lena.becker@example.com' },
+  { holder: 'Atelier Rousseau SARL', iban: 'FR14 2004 1010 0505 0001 3M02 606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', address: '18 Rue de Rivoli, 75004 Paris', country: 'France', currency: 'EUR', rail: 'SEPA', balance: 40000, email: 'compta@atelier-rousseau.example' },
+  { holder: 'Daan de Vries', iban: 'NL91 ABNA 0417 1643 00', bic: 'ABNANL2AXXX', bank: 'ABN AMRO', address: 'Keizersgracht 221, 1016 DV Amsterdam', country: 'Netherlands', currency: 'EUR', rail: 'SEPA', balance: 15000, email: 'daan.devries@example.com' },
+  { holder: 'Harbour Trading Ltd', iban: 'GB29 NWBK 6016 1331 9268 19', bic: 'NWBKGB2LXXX', bank: 'NatWest', address: '12 Canal Street, Manchester M1 3HW', country: 'United Kingdom', currency: 'GBP', rail: 'SWIFT', balance: 30000, email: 'accounts@harbourtrading.example' },
+  { holder: 'Al Noor General Trading LLC', iban: 'AE07 0331 2345 6789 0123 456', bic: 'BOMLAEADXXX', bank: 'Mashreq Bank', address: 'Office 1204, Al Moosa Tower 2, Sheikh Zayed Road, Dubai', country: 'United Arab Emirates', currency: 'USD', rail: 'SWIFT', balance: 50000, email: 'finance@alnoor.example' },
+];
+
+/* ------------------------------------------------------------------ live (Supabase) data source */
+const live = {
+  sb: null, users: [],
+  async client() {
+    if (this.sb) return this.sb;
+    for (const src of CONFIG.supabaseJs) {
+      if (window.supabase) break;
+      await new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.head.append(s); });
+    }
+    if (!window.supabase) throw new Error('Couldn’t load the Supabase library. Check your internet connection.');
+    this.sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+    return this.sb;
+  },
+  check(r) { if (r.error) throw new Error(r.error.message); return r.data; },
+  async signIn(user, pass) {
+    const sb = await this.client();
+    const { data, error } = await sb.auth.signInWithPassword({ email: user.trim(), password: pass });
+    if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong username or password.'
+      : /fetch|network/i.test(error.message) ? 'Can’t reach Supabase. Check your internet connection and try again.' : error.message);
+    if (data.user?.app_metadata?.role !== 'admin') { await sb.auth.signOut(); throw new Error('This account isn’t an admin. Run the admin SQL from ADMIN_SETUP.md for it.'); }
+    return { email: data.user.email };
+  },
+  async session() { const sb = await this.client(); const { data } = await sb.auth.getSession(); const u = data.session?.user; return u?.app_metadata?.role === 'admin' ? { email: u.email } : null; },
+  async signOut() { const sb = await this.client(); await sb.auth.signOut(); },
+  async list() {
+    const sb = await this.client();
+    const all = (t, cols = '*') => sb.from(t).select(cols).then((r) => this.check(r));
+    const [profiles, kyc, kyb, acc, cards, linked, recs, reqs] = await Promise.all([
+      all('profiles'), all('kyc_applications'), all('kyb_applications'), all('currency_accounts'), all('cards'), all('linked_cards'), all('recipients'), all('profile_change_requests'),
+    ]);
+    // Business team (supabase-setup/10-business-team.sql); empty until that file is run.
+    const opt = (t) => sb.from(t).select('*').then((r) => (r.error ? [] : r.data));
+    const [members, decisions] = await Promise.all([opt('business_members'), opt('director_decisions')]);
+    const by = (rows, uid) => rows.filter((r) => r.user_id === uid);
+    const me = (await sb.auth.getUser()).data.user?.id; // the admin's own sign-in isn't a customer
+    this.users = profiles.filter((p) => p.id !== me).map((p) => ({
+      ...p, account_type: p.account_type || (kyb.some((x) => x.user_id === p.id) && !kyc.some((x) => x.user_id === p.id) ? 'business' : 'personal'),
+      phone: p.phone ? `${p.phone_country || ''} ${p.phone}`.trim() : '',
+      kyc: kyc.find((k) => k.user_id === p.id) || null,
+      kyb: (() => { const k = kyb.find((x) => x.user_id === p.id); return k ? { ...k, representative: k.representative, members: members.filter((m) => m.application_id === k.id), decisions: decisions.filter((d) => d.application_id === k.id) } : null; })(),
+      accounts: by(acc, p.id), cards: by(cards, p.id), linked: by(linked, p.id), recipients: by(recs, p.id),
+      requests: by(reqs, p.id).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    })).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    return this.users;
+  },
+  u(id) { return this.users.find((x) => x.id === id); },
+  async setStatus(id, status, note) {
+    const sb = await this.client(); const u = this.u(id); const t = u.account_type === 'business' ? 'kyb_applications' : 'kyc_applications';
+    this.check(await sb.from(t).update({ status, review_note: note || null, reviewed_at: new Date().toISOString() }).eq('user_id', id));
+  },
+  async updateApp(id, patch) { const sb = await this.client(); this.check(await sb.from('kyc_applications').update({ ...patch, updated_at: new Date().toISOString() }).eq('user_id', id)); },
+  async updateProfile(id, patch) {
+    const sb = await this.client();
+    const p = { ...patch }; if ('phone' in p) { const m = /^(\+\d{1,4})\s*(.*)$/.exec(p.phone || ''); p.phone_country = m ? m[1] : null; p.phone = m ? m[2].replace(/\s/g, '') : p.phone; }
+    this.check(await sb.from('profiles').update({ ...p, updated_at: new Date().toISOString() }).eq('id', id));
+  },
+  async updateAccount(id, ccy, patch) { const sb = await this.client(); this.check(await sb.from('currency_accounts').update({ ...patch, updated_at: new Date().toISOString() }).eq('user_id', id).eq('currency', ccy)); },
+  async deleteAccount(id, ccy) { const sb = await this.client(); this.check(await sb.from('currency_accounts').delete().eq('user_id', id).eq('currency', ccy)); },
+  async updateCard(id, cid, patch) { const sb = await this.client(); this.check(await sb.from('cards').update({ ...patch, updated_at: new Date().toISOString() }).eq('user_id', id).eq('id', cid)); },
+  async deleteCard(id, cid) { const sb = await this.client(); this.check(await sb.from('cards').delete().eq('user_id', id).eq('id', cid)); },
+  async deleteLinked(id, lid) { const sb = await this.client(); this.check(await sb.from('linked_cards').delete().eq('user_id', id).eq('id', lid)); },
+  async updateRecipient(id, rid, patch) { const sb = await this.client(); this.check(await sb.from('recipients').update({ ...patch, updated_at: new Date().toISOString() }).eq('user_id', id).eq('id', rid)); },
+  async deleteRecipient(id, rid) { const sb = await this.client(); this.check(await sb.from('recipients').delete().eq('user_id', id).eq('id', rid)); },
+  async reviewRequest(id, qid, status, note) {
+    const sb = await this.client(); const q = this.u(id).requests.find((r) => r.id === qid);
+    this.check(await sb.from('profile_change_requests').update({ status, review_note: note || null, reviewed_at: new Date().toISOString() }).eq('id', qid));
+    if (status === 'approved') {
+      const d = q.details;
+      this.check(await sb.from('kyc_applications').update({ document_type: d.document_type, document_number: d.document_number, document_issue_date: d.document_issue_date,
+        document_front: d.front ? { uri: d.front, name: 'front.jpg', mime: 'image/jpeg' } : null, document_back: d.back ? { uri: d.back, name: 'back.jpg', mime: 'image/jpeg' } : null }).eq('user_id', id));
+    }
+  },
+  async listBanks() { const sb = await this.client(); return this.check(await sb.from('external_accounts').select('*').order('created_at')); },
+  async saveBank(id, data) {
+    const sb = await this.client();
+    if (id) this.check(await sb.from('external_accounts').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id));
+    else this.check(await sb.from('external_accounts').insert(data));
+  },
+  async deleteBank(id) { const sb = await this.client(); this.check(await sb.from('external_accounts').delete().eq('id', id)); },
+  async creditUser(bankId, iban, amount, note) { const sb = await this.client(); this.check(await sb.rpc('admin_bank_credit', { p_external: bankId, p_user_iban: iban, p_amount: amount, p_note: note || null })); },
+  async listPayments() {
+    const sb = await this.client();
+    const [p2p, bank] = await Promise.all([
+      sb.from('p2p_transfers').select('*').order('created_at', { ascending: false }).limit(200),
+      sb.from('bank_transfers').select('*').order('created_at', { ascending: false }).limit(200),
+    ]);
+    const nameById = (id) => { const u = S.users.find((x) => x.id === id); return u ? nameOf(u) : 'Deleted user'; };
+    const ibanOfUser = (id, ccy) => S.users.find((x) => x.id === id)?.accounts.find((a) => a.currency === ccy)?.iban || '';
+    const a = (p2p.data || []).map((t) => ({ id: t.id, kind: 'p2p', created_at: t.created_at, from: t.from_name || nameById(t.from_user), from_iban: ibanOfUser(t.from_user, t.currency), to: t.to_name || nameById(t.to_user), to_iban: t.to_iban, amount: Number(t.amount), currency: t.currency, rail: 'OneVault', note: t.note, userId: t.from_user }));
+    const b = (bank.data || []).map((t) => t.direction === 'in'
+      ? { id: t.id, kind: 'bank-in', created_at: t.created_at, from: t.counterparty_name, from_iban: t.counterparty_iban, to: nameById(t.user_id), to_iban: ibanOfUser(t.user_id, t.credit_currency), amount: Number(t.credit_amount), currency: t.credit_currency, rail: t.rail, note: t.note, userId: t.user_id }
+      : { id: t.id, kind: 'bank-out', created_at: t.created_at, from: nameById(t.user_id), from_iban: ibanOfUser(t.user_id, t.debit_currency), to: t.counterparty_name, to_iban: t.counterparty_iban, amount: Number(t.debit_amount), currency: t.debit_currency, rail: t.rail, note: t.note, fees: Number(t.fees || 0), userId: t.user_id });
+    if (p2p.error && bank.error) throw new Error('Run 8-qr-payments.sql and 9-test-bank-accounts.sql in Supabase to see payments.');
+    return [...a, ...b].sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
+  },
+  async updateMember(id, mid, patch) { const sb = await this.client(); this.check(await sb.from('business_members').update(patch).eq('id', mid)); },
+  async setCardRole(id, mid, role) { const sb = await this.client(); this.check(await sb.rpc('biz_set_card_role', { p_member: mid, p_role: role })); },
+  async docUrl(path) { const sb = await this.client(); const r = await sb.storage.from('kyc-documents').createSignedUrl(path, 300); return r.data?.signedUrl || null; },
+  async deleteUser(id) {
+    const sb = await this.client();
+    // 1) SQL function admin_delete_user (supabase-setup/4-admin-delete-user.sql) — no Edge Function needed.
+    const r = await sb.rpc('admin_delete_user', { target: id });
+    if (!r.error) return;
+    const missing = r.error.code === 'PGRST202' || /could not find the function|does not exist/i.test(r.error.message || '');
+    if (!missing) throw new Error(r.error.message);
+    // 2) Fallback: the "admin" Edge Function, if it was deployed.
+    const { error } = await sb.functions.invoke('admin', { body: { action: 'delete-user', userId: id } });
+    if (error) {
+      let m = error.message; try { const j = await error.context?.json(); if (j?.error) m = j.error; } catch {}
+      if (/failed to send|not found|404/i.test(m)) m = 'Deleting users isn’t set up yet. In Supabase → SQL Editor, run 4-admin-delete-user.sql, then try again.';
+      throw new Error(m);
+    }
+  },
+};
+
+/** Physical card order status, with the admin's dispatch control. */
+const physCell = (c) => {
+  if (!(c.physical_ordered_at || c.status === 'shipping')) return '';
+  return c.physical_dispatched_at
+    ? `<div class="sub" style="color:var(--green,#039855)">Physical card on the way · dispatched ${day(c.physical_dispatched_at)}</div><button class="btn sm ghost" data-card-undispatch="${esc(c.id)}" style="margin-top:6px">Undo dispatch</button>`
+    : `<div class="sub" style="color:var(--amber,#B54708)">Physical card ordered · being printed</div><button class="btn sm" data-card-dispatch="${esc(c.id)}" style="margin-top:6px">Mark as dispatched</button>`;
+};
+
+/* ------------------------------------------------------------------ app state */
+let mode = (() => { try { return localStorage.getItem('ov-admin-mode') || (inPreview ? 'demo' : 'live'); } catch { return inPreview ? 'demo' : 'live'; } })();
+let db = mode === 'live' ? live : demo;
+const S = { admin: null, users: [], banks: [], payments: [], bankErr: '', view: 'overview', userId: null, tab: 'profile', q: '', filter: 'all', type: 'all', busy: false, editBank: null, creditBank: null };
+const user = () => S.users.find((u) => u.id === S.userId);
+async function refresh() {
+  try { S.users = [...await db.list()]; } catch (e) { toast(e.message); }
+  try { S.banks = [...await db.listBanks()]; S.payments = [...await db.listPayments()]; S.bankErr = ''; }
+  catch (e) { S.bankErr = /relation|does not exist|schema cache/i.test(e.message) ? 'Run 9-test-bank-accounts.sql in Supabase → SQL Editor to set up test bank accounts.' : e.message; }
+  render();
+}
+async function act(fn, ok) { try { await fn(); if (ok) toast(ok); } catch (e) { toast(e.message || 'Something went wrong'); } await refresh(); }
+
+/* ------------------------------------------------------------------ login */
+function showLogin() {
+  $('#app').hidden = true; $('#login').hidden = false;
+  document.querySelectorAll('.seg button').forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('#lhint').innerHTML = mode === 'demo'
+    ? `Demo data only, changes stay in this browser.<br>Username <b>${esc(ADMIN.username)}</b> · Password <b>${esc(ADMIN.password)}</b>`
+    : (inPreview ? 'Live mode needs the admin app opened on your computer (the claude.ai preview can’t reach Supabase). Open the hosted admin site or “OneVault Admin.zip”.' : `Signs in to Supabase with the admin account from ADMIN_SETUP.md (default <b>${esc(ADMIN.username)}</b>).`);
+  $('#lu').value = mode === 'demo' ? ADMIN.username : '';
+  $('#lp').value = ''; $('#lerr').textContent = '';
+}
+document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => { mode = b.dataset.mode; db = mode === 'live' ? live : demo; try { localStorage.setItem('ov-admin-mode', mode); } catch {} if (mode === 'demo') demo.load(); showLogin(); });
+$('#loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $('#lbtn'); btn.disabled = true; btn.textContent = 'Signing in…'; $('#lerr').textContent = '';
+  try { S.admin = await db.signIn($('#lu').value, $('#lp').value); try { sessionStorage.setItem('ov-admin-demo-session', mode === 'demo' ? '1' : ''); } catch {} await enter(); }
+  catch (er) { $('#lerr').textContent = er.message; }
+  finally { btn.disabled = false; btn.textContent = 'Sign in'; }
+};
+async function enter() { $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = S.admin.email; await refresh(); }
+$('#logout').onclick = async () => { await db.signOut(); S.admin = null; try { sessionStorage.removeItem('ov-admin-demo-session'); } catch {} showLogin(); };
+
+/* ------------------------------------------------------------------ views */
+const pendingCount = () => S.users.filter((u) => statusOf(u) === 'submitted').length + S.users.reduce((n, u) => n + u.requests.filter((r) => r.status === 'pending').length, 0);
+const NAV = [['overview', 'Overview'], ['users', 'Users'], ['queue', 'Verification queue'], ['accounts', 'Accounts'], ['cards', 'Cards'], ['payments', 'Payments'], ['banks', 'Test bank accounts']];
+function nav() {
+  const p = pendingCount();
+  const html = NAV.map(([k, t]) => `<button class="nav ${S.view === k || (k === 'users' && S.view === 'user') ? 'on' : ''}" data-go="${k}">${t}${k === 'queue' && p ? `<span class="n">${p}</span>` : ''}</button>`).join('');
+  $('#nav').innerHTML = html; $('#mobnav').innerHTML = html + `<button class="nav" data-logout>Log out</button>`;
+}
+const go = (view, extra = {}) => { Object.assign(S, { view, ...extra }); render(); window.scrollTo(0, 0); };
+const header = (title, right = '') => `<div class="top"><h2>${title}</h2>${mode === 'demo' ? '<span class="pill demo">Demo data</span>' : '<span class="pill">Live · Supabase</span>'}<span class="sp"></span>${right}</div>`;
+const userCell = (u) => `<div class="who"><span class="av${isBiz(u) ? ' biz' : ''}">${esc(initials(nameOf(u)))}</span><div><div>${esc(nameOf(u))} ${typeChip(u)}</div><div class="sub">${esc([isBiz(u) ? repOf(u) : '', u.email || ''].filter(Boolean).join(' · '))}</div></div></div>`;
+
+function viewOverview() {
+  const accs = S.users.flatMap((u) => u.accounts);
+  const total = accs.reduce((n, a) => n + Number(a.balance || 0) * (RATES[a.currency] || 1), 0);
+  const cards = S.users.flatMap((u) => u.cards);
+  const recent = [...S.users].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5);
+  return header('Overview') + `
+  <div class="stats">
+    <div class="panel stat"><div class="k">Users</div><div class="v">${S.users.length}</div><div class="sub">${S.users.filter((u) => !isBiz(u)).length} personal · ${S.users.filter(isBiz).length} business · ${S.users.filter((u) => statusOf(u) === 'approved').length} verified</div></div>
+    <div class="panel stat"><div class="k">Waiting for review</div><div class="v" style="color:var(--amber)">${pendingCount()}</div><div class="sub">profiles and document updates</div></div>
+    <div class="panel stat"><div class="k">Currency accounts</div><div class="v">${accs.length}</div><div class="sub">${accs.filter((a) => a.status === 'frozen').length} frozen</div></div>
+    <div class="panel stat"><div class="k">Cards</div><div class="v">${cards.length}</div><div class="sub">${cards.filter((c) => c.status === 'active').length} active · ${cards.filter((c) => c.status === 'blocked').length} blocked</div></div>
+    <div class="panel stat"><div class="k">Total balances</div><div class="v">€${Math.round(total).toLocaleString('en-GB')}</div><div class="sub">all currencies, in EUR</div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><div class="ph"><h3>Newest sign-ups</h3><span class="sp" style="flex:1"></span><button class="btn sm ghost" data-go="users">All users</button></div>
+      <div class="scroll"><table><tbody>${recent.map((u) => `<tr class="click" data-user="${esc(u.id)}"><td>${userCell(u)}</td><td>${chip(statusOf(u))}</td><td class="n sub">${day(u.created_at)}</td></tr>`).join('') || '<tr><td class="empty">No users yet.</td></tr>'}</tbody></table></div></div>
+    <div class="panel"><div class="ph"><h3>Waiting for review</h3><span class="sp" style="flex:1"></span><button class="btn sm ghost" data-go="queue">Open queue</button></div><div class="scroll">${queueTable(5)}</div></div>
+  </div>`;
+}
+
+function viewUsers() {
+  const q = S.q.trim().toLowerCase();
+  const rows = S.users.filter((u) => (S.type === 'all' || (S.type === 'business') === isBiz(u)) && (S.filter === 'all' || statusOf(u) === S.filter) && (!q || [nameOf(u), u.email, u.phone].join(' ').toLowerCase().includes(q)));
+  const segBtn = (k, t, n) => `<button data-type="${k}" aria-pressed="${S.type === k}">${t}<span class="n">${n}</span></button>`;
+  return header('Users', `<div class="seg" role="group" aria-label="Account type">${segBtn('all', 'All', S.users.length)}${segBtn('personal', 'Personal', S.users.filter((u) => !isBiz(u)).length)}${segBtn('business', 'Business', S.users.filter(isBiz).length)}</div><input class="search" id="q" type="search" placeholder="Search name, email or phone" value="${esc(S.q)}" aria-label="Search users">
+    <select class="sel" id="filter" aria-label="Filter by verification">${[['all', 'All statuses'], ...Object.entries(STATUS).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<option value="${k}" ${S.filter === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`) + `
+  <div class="panel scroll"><table><thead><tr><th>User</th><th>Phone</th><th>Verification</th><th class="n">Accounts</th><th class="n">Cards</th><th class="n">Joined</th></tr></thead>
+  <tbody>${rows.map((u) => `<tr class="click" data-user="${esc(u.id)}"><td>${userCell(u)}</td><td style="white-space:nowrap">${esc(u.phone || '—')}</td><td>${chip(statusOf(u))}</td><td class="n">${u.accounts.length}</td><td class="n">${u.cards.length}</td><td class="n sub">${day(u.created_at)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">No users match.</td></tr>`}</tbody></table></div>`;
+}
+
+function queueTable(limit) {
+  const items = [
+    ...S.users.filter((u) => statusOf(u) === 'submitted').map((u) => ({ u, what: u.account_type === 'business' ? 'Business verification' : 'Identity verification', at: appOf(u)?.submitted_at })),
+    ...S.users.flatMap((u) => u.requests.filter((r) => r.status === 'pending').map((r) => ({ u, what: 'New identity document', at: r.created_at }))),
+  ].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const list = limit ? items.slice(0, limit) : items;
+  return `<table><tbody>${list.map((i) => `<tr class="click" data-user="${esc(i.u.id)}" data-tab="verification"><td>${userCell(i.u)}</td><td>${esc(i.what)}<div class="sub">${day(i.at)}</div></td><td class="n"><span class="btn sm orange">Review</span></td></tr>`).join('') || '<tr><td class="empty">Nothing waiting. 🎉</td></tr>'}</tbody></table>`;
+}
+const viewQueue = () => header('Verification queue') + `<div class="panel scroll">${queueTable()}</div><p class="sub" style="margin-top:10px">Oldest first. Open a user to check their details and documents, then approve or reject.</p>`;
+
+function viewAccounts() {
+  const rows = S.users.flatMap((u) => u.accounts.map((a) => ({ u, a })));
+  return header('Accounts') + `<div class="panel scroll"><table><thead><tr><th>Owner</th><th>Currency</th><th>IBAN</th><th>Status</th><th class="n">Balance</th><th class="n">Opened</th></tr></thead><tbody>
+  ${rows.map(({ u, a }) => `<tr class="click" data-user="${esc(u.id)}" data-tab="accounts"><td>${userCell(u)}</td><td><b>${esc(a.currency)}</b></td><td style="white-space:nowrap">${esc(a.iban || '—')}</td><td>${a.status === 'frozen' ? '<span class="chip c-bad">Frozen</span>' : '<span class="chip c-ok">Active</span>'}</td><td class="n">${money(a.balance, a.currency)}</td><td class="n sub">${day(a.opened_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No accounts yet.</td></tr>'}</tbody></table></div>`;
+}
+const KIND = { p2p: ['OneVault → OneVault', 'c-ok'], 'bank-out': ['Sent to bank', 'c-wait'], 'bank-in': ['Received from bank', 'c-ok'] };
+function viewPayments() {
+  const rows = S.payments || [];
+  return header('Payments') + (S.bankErr ? `<p class="note">${esc(S.bankErr)}</p>` : '') + `<div class="panel scroll"><table><thead><tr><th>When</th><th>Type</th><th>From</th><th>To</th><th class="n">Amount</th><th>Note</th></tr></thead><tbody>
+  ${rows.map((t) => `<tr ${t.userId ? `class="click" data-user="${esc(t.userId)}" data-tab="accounts"` : ''}><td class="sub" style="white-space:nowrap">${esc(new Date(t.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td>
+    <td><span class="chip ${KIND[t.kind][1]}">${KIND[t.kind][0]}</span><div class="sub">${esc(t.rail || '')}</div></td>
+    <td>${esc(t.from || '—')}<div class="sub">${esc(t.from_iban || '')}</div></td><td>${esc(t.to || '—')}<div class="sub">${esc(t.to_iban || '')}</div></td>
+    <td class="n" style="white-space:nowrap">${money(t.amount, t.currency)}${t.fees ? `<div class="sub">incl. ${money(t.fees, t.currency)} fees</div>` : ''}</td><td class="sub">${esc(t.note || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No payments yet. They appear here when users pay each other (Scan to pay, OneVault recipients) or send SEPA / SWIFT transfers.</td></tr>'}</tbody></table></div>`;
+}
+const BANK_FIELDS = [['holder', 'Account holder'], ['iban', 'IBAN'], ['bic', 'SWIFT / BIC'], ['bank', 'Bank'], ['address', 'Address'], ['country', 'Country'], ['email', 'Email']];
+function bankForm(b) {
+  return `<div class="panel" style="padding:16px;margin-bottom:16px"><h3 style="margin:0 0 12px">${b.id ? 'Edit test account' : 'Add a test bank account'}</h3>
+    <div class="grid2" style="gap:10px">${BANK_FIELDS.map(([k, t]) => `<label class="fld"><span>${t}</span><input class="cell-in w" data-bank-f="${k}" value="${esc(b[k] || '')}"></label>`).join('')}
+      <label class="fld"><span>Currency</span><select class="sel" data-bank-f="currency">${['EUR', 'GBP', 'USD', 'CHF', 'AED'].map((c) => `<option ${b.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="fld"><span>Payment network</span><select class="sel" data-bank-f="rail">${['SEPA', 'SWIFT'].map((c) => `<option ${b.rail === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="fld"><span>Balance</span><input class="cell-in w" type="number" step="0.01" data-bank-f="balance" value="${Number(b.balance || 0).toFixed(2)}"></label></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" data-a="bank-save">Save</button><button class="btn ghost" data-a="bank-cancel">Cancel</button></div></div>`;
+}
+function creditForm(b) {
+  const targets = S.users.flatMap((u) => u.accounts.filter((a) => a.currency === b.currency && a.iban).map((a) => ({ u, a })));
+  return `<tr><td colspan="5"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:8px 0">
+    <label class="fld" style="min-width:280px;flex:1"><span>Send to OneVault user (${esc(b.currency)} accounts)</span><select class="sel" id="cr-to">${targets.map(({ u, a }) => `<option value="${esc(a.iban)}">${esc(nameOf(u))} · ${esc(a.iban)}</option>`).join('') || '<option value="">No OneVault accounts in this currency yet</option>'}</select></label>
+    <label class="fld" style="width:140px"><span>Amount (${esc(b.currency)})</span><input class="cell-in w" id="cr-amt" type="number" step="0.01" min="0.01" placeholder="0.00"></label>
+    <label class="fld" style="min-width:200px;flex:1"><span>Reference (optional)</span><input class="cell-in w" id="cr-note" placeholder="e.g. Invoice 1042"></label>
+    <button class="btn" data-a="credit-send">Send ${esc(b.rail)}</button><button class="btn ghost" data-a="credit-cancel">Cancel</button></div></td></tr>`;
+}
+function viewBanks() {
+  const add = `<button class="btn sm" data-a="bank-add">Add account</button>`;
+  if (S.bankErr) return header('Test bank accounts') + `<p class="note">${esc(S.bankErr)}</p>`;
+  return header('Test bank accounts', add) + (S.editBank === 'new' ? bankForm({ currency: 'EUR', rail: 'SEPA', balance: 0 }) : '')
+    + `<p class="note" style="margin-top:0">Outside bank accounts for testing. When a user sends a SEPA or SWIFT transfer to one of these IBANs, its balance goes up. Use <b>Send money</b> to pay a OneVault user from one of them (an incoming bank transfer).</p>
+    <div class="panel scroll"><table><thead><tr><th>Account holder</th><th>IBAN · BIC · Bank</th><th>Network</th><th class="n">Balance</th><th></th></tr></thead><tbody>
+    ${S.banks.map((b) => (S.editBank === b.id ? `<tr><td colspan="5">${bankForm(b)}</td></tr>` : `<tr><td><b>${esc(b.holder)}</b><div class="sub">${esc(b.country || '')}</div></td>
+      <td style="white-space:nowrap">${esc(b.iban)}<div class="sub">${esc(b.bic || '')} · ${esc(b.bank || '—')}</div></td><td><span class="chip ${b.rail === 'SEPA' ? 'c-ok' : 'c-wait'}">${esc(b.rail)}</span> <b>${esc(b.currency)}</b></td>
+      <td class="n" style="white-space:nowrap">${money(b.balance, b.currency)}</td>
+      <td class="n" style="white-space:nowrap"><div class="actions" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-bank-credit="${esc(b.id)}">Send money</button><button class="btn sm ghost" data-bank-edit="${esc(b.id)}">Edit</button><button class="btn sm ghost" data-bank-del="${esc(b.id)}" style="color:var(--red)">Delete</button></div></td></tr>`)
+      + (S.creditBank === b.id ? creditForm(b) : '')).join('') || '<tr><td colspan="5" class="empty">No test accounts. Add one, or run 9-test-bank-accounts.sql.</td></tr>'}</tbody></table></div>`;
+}
+function viewCards() {
+  const rows = S.users.flatMap((u) => u.cards.map((c) => ({ u, c })));
+  return header('Cards') + `<div class="panel scroll"><table><thead><tr><th>Owner</th><th>Card</th><th>Type</th><th>Status</th><th class="n">Balance</th><th class="n">Created</th></tr></thead><tbody>
+  ${rows.map(({ u, c }) => `<tr class="click" data-user="${esc(u.id)}" data-tab="cards"><td>${userCell(u)}</td><td style="white-space:nowrap">•••• ${esc(c.last4)}<div class="sub">${esc(c.nickname || c.holder || '')}</div></td><td>${c.form === 'physical' ? 'Physical' : 'Virtual'} ${c.product === 'prepaid' ? 'prepaid' : 'debit'}</td><td>${cardChip(c.status)}</td><td class="n">${c.product === 'prepaid' ? money(c.balance, 'EUR') : '—'}</td><td class="n sub">${day(c.created_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No cards yet.</td></tr>'}</tbody></table></div>`;
+}
+
+/* ---------- user detail */
+const TABS = [['profile', 'Profile'], ['verification', 'Verification'], ['team', 'Team & approvals'], ['accounts', 'Accounts'], ['cards', 'Cards'], ['linked', 'Linked cards & recipients']];
+const STAGE = { none: ['Not sent to directors', 'c-off'], awaiting_directors: ['Waiting for directors', 'c-wait'], changes_requested: ['Directors requested changes', 'c-bad'], directors_approved: ['All directors approved', 'c-ok'] };
+const stageChip = (k) => { const [t, c] = STAGE[k] || STAGE.none; return `<span class="chip ${c}">${t}</span>`; };
+const REVIEW = { none: ['—', 'c-off'], pending: ['Review pending', 'c-wait'], changes_requested: ['Changes requested', 'c-bad'], approved: ['Approved', 'c-ok'] };
+const ONB = { not_invited: 'Not invited yet', email_sent: 'Email sent', pending: 'Check done · to review', verification_failed: 'Failed', approved: 'Verified' };
+const SECTION = { me: 'Their own details', company: 'Company information', rep: 'Legal representative', ownership: 'Ownership & control', management: 'Management & access', profile: 'Business profile', documents: 'Documents' };
+const personOf = (m) => [m.first_name, m.last_name].filter(Boolean).join(' ') || m.email || 'Member';
+function viewUser() {
+  const u = user(); if (!u) { S.view = 'users'; return viewUsers(); }
+  const st = statusOf(u); const app = appOf(u);
+  const canReview = st === 'submitted' || st === 'rejected' || st === 'in_progress';
+  return `<div class="top"><button class="btn sm ghost" data-go="users">← Users</button><span class="sp"></span>${mode === 'demo' ? '<span class="pill demo">Demo data</span>' : ''}</div>
+  <div class="panel">
+    <div class="head"><span class="av${isBiz(u) ? ' biz' : ''}">${esc(initials(nameOf(u)))}</span><div style="flex:1;min-width:200px"><h3>${esc(nameOf(u))} ${typeChip(u)}</h3><div class="sub">${isBiz(u) && repOf(u) ? `Representative: ${esc(repOf(u))} · ` : ''}${esc(u.email || '')} · ${esc(u.phone || 'no phone')} · joined ${day(u.created_at)}</div><div style="margin-top:6px">${chip(st)}${app?.review_note && st === 'rejected' ? ` <span class="sub">“${esc(app.review_note)}”</span>` : ''}</div></div>
+      <div class="actions">${st !== 'approved' ? `<button class="btn ok" data-a="approve" ${app ? '' : 'disabled'}>Verify profile</button>` : ''}${canReview && app ? '<button class="btn ghost" data-a="reject">Reject</button>' : ''}${st === 'approved' ? '<button class="btn ghost" data-a="revoke">Withdraw verification</button>' : ''}<button class="btn ghost" data-a="delete-user" style="color:var(--red)">Delete user</button></div></div>
+    <div class="tabs" role="tablist">${TABS.filter(([k]) => k !== 'team' || isBiz(u)).map(([k, t]) => `<button class="tab ${S.tab === k ? 'on' : ''}" role="tab" aria-selected="${S.tab === k}" data-tabbtn="${k}">${t}</button>`).join('')}</div>
+  </div><div style="margin-top:16px">${userTab(u)}</div>`;
+}
+const v = (x) => (x === true ? 'Yes' : x === false ? 'No' : x || '—');
+function userTab(u) {
+  const k = u.kyc || {};
+  if (S.tab === 'profile') {
+    const f = (key, label, val, src = 'kyc') => `<div><label for="f-${key}">${label}</label><input class="in" id="f-${key}" data-src="${src}" data-key="${key}" value="${esc(val ?? '')}"></div>`;
+    return `<div class="panel"><div class="ph"><h3>Contact</h3></div><div class="form">${f('email', 'Email', u.email, 'profile')}${f('phone', 'Phone', u.phone, 'profile')}</div>
+      ${u.account_type === 'business' ? `<div class="ph"><h3>Company</h3></div><dl class="kv"><dt>Company</dt><dd>${esc(u.kyb?.company?.name)}</dd><dt>Registration no.</dt><dd>${esc(u.kyb?.company?.registration_number)}</dd><dt>Country</dt><dd>${esc(u.kyb?.company?.incorporation_country)}</dd><dt>Representative</dt><dd>${esc([u.kyb?.representative?.first_name, u.kyb?.representative?.last_name].join(' '))}</dd><dt>Industry</dt><dd>${esc(u.kyb?.industry)}</dd></dl>` : `
+      <div class="ph"><h3>Personal details</h3></div><div class="form">${f('first_name', 'First name', k.first_name)}${f('last_name', 'Last name', k.last_name)}${f('date_of_birth', 'Date of birth (DD/MM/YYYY)', k.date_of_birth)}${f('nationality', 'Nationality', k.nationality)}</div>
+      <div class="ph"><h3>Address</h3></div><div class="form">${f('apartment', 'Flat / apartment', k.apartment)}${f('street', 'Street', k.street)}${f('city', 'City', k.city)}${f('postal_code', 'Postal code', k.postal_code)}${f('country', 'Country', k.country)}</div>`}
+      <div class="ph" style="border-bottom:0;justify-content:flex-end"><button class="btn" data-a="save-profile">Save changes</button></div>
+      <p class="note">Changing email or phone here updates the profile record only. The sign-in email and phone stay as they are until the user changes them in the app.</p></div>`;
+  }
+  if (S.tab === 'verification') {
+    const docs = mode === 'live' ? [['Front', k.document_front?.uri], ['Back', k.document_back?.uri], ['Proof of address', k.residency_proof?.uri]].filter((d) => d[1]) : [];
+    const reqs = u.requests || [];
+    return `<div class="grid2"><div class="panel"><div class="ph"><h3>${u.account_type === 'business' ? 'Business application' : 'Identity & tax'}</h3><span style="flex:1"></span>${chip(statusOf(u))}</div>
+      ${u.account_type === 'business' ? `<dl class="kv"><dt>Submitted</dt><dd>${day(u.kyb?.submitted_at)}</dd><dt>Revenue</dt><dd>${esc(u.kyb?.revenue_range)}</dd><dt>Industry</dt><dd>${esc(u.kyb?.industry)}</dd></dl>` : `
+      <dl class="kv"><dt>Submitted</dt><dd>${day(k.submitted_at)}</dd><dt>Document</dt><dd>${k.document_type === 'national_id' ? 'National ID' : 'Passport'} · ${esc(v(k.document_number))}</dd><dt>Issue date</dt><dd>${esc(v(k.document_issue_date))}</dd>
+      <dt>Nationality</dt><dd>${esc(v(k.nationality))}</dd><dt>Tax residency</dt><dd>${esc(v(k.tax_residency))} · TIN ${esc(v(k.tin))}</dd><dt>US citizen / PEP</dt><dd>${v(k.us_citizen)} / ${v(k.pep)}</dd>
+      <dt>Employment</dt><dd>${esc(v(k.employment_status))} · ${esc(v(k.occupation_sub_category))}</dd><dt>Expected use</dt><dd>${esc(v(k.account_purpose))}, ${esc(v(k.monthly_turnover))}</dd></dl>`}
+      <div class="ph" style="border-bottom:0;border-top:1px solid var(--line)"><h3>Documents</h3></div>
+      <div style="padding:0 16px 16px" class="actions">${docs.length ? docs.map(([t, p]) => `<button class="btn sm ghost" data-doc="${esc(p)}">View ${t}</button>`).join('') : `<span class="sub">${mode === 'demo' ? 'Document photos are only available in live mode.' : 'No documents uploaded yet.'}</span>`}</div></div>
+      <div class="panel"><div class="ph"><h3>Document update requests</h3></div>
+      ${reqs.length ? `<table><tbody>${reqs.map((r) => `<tr><td>${r.details?.document_type === 'national_id' ? 'National ID' : 'Passport'} ${esc(r.details?.document_number || '')}<div class="sub">sent ${day(r.created_at)}${r.review_note ? ` · “${esc(r.review_note)}”` : ''}</div></td><td>${r.status === 'pending' ? `<div class="actions" style="justify-content:flex-end">${mode === 'live' && r.details?.front ? `<button class="btn sm ghost" data-doc="${esc(r.details.front)}">Photo</button>` : ''}<button class="btn sm ok" data-req="${esc(r.id)}" data-rs="approved">Approve</button><button class="btn sm ghost" data-req="${esc(r.id)}" data-rs="rejected">Reject</button></div>` : `<span class="chip ${r.status === 'approved' ? 'c-ok' : 'c-bad'}">${r.status === 'approved' ? 'Approved' : 'Rejected'}</span>`}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No document updates.</div>'}</div></div>`;
+  }
+  if (S.tab === 'team' && isBiz(u)) {
+    const ms = u.kyb?.members || [], ds = u.kyb?.decisions || [];
+    const dirs = ms.filter((m) => (m.roles || []).includes('Director'));
+    return `<div class="panel scroll"><div class="ph"><h3>Members</h3><span style="flex:1"></span>${stageChip(u.kyb?.director_stage)} <span class="sub" style="margin-left:8px">${dirs.filter((m) => m.review_status === 'approved').length} of ${dirs.length} directors approved</span></div>
+      <table><thead><tr><th>Person</th><th>Roles</th><th>Director review</th><th>Identity check</th><th>Card role</th><th></th></tr></thead><tbody>
+      ${ms.map((m) => { const [rt, rc] = REVIEW[m.review_status] || REVIEW.none; const lr = m.party_id === 'rep'; return `<tr>
+        <td><b>${esc(personOf(m))}</b><div class="sub">${esc(m.email || 'no email')}${m.user_id ? '' : ' · not signed up yet'}</div></td>
+        <td>${esc((m.roles || []).join(', '))}</td>
+        <td>${(m.roles || []).includes('Director') ? `<span class="chip ${rc}">${rt}</span>` : '<span class="sub">Not a director</span>'}</td>
+        <td>${lr ? '<span class="sub">Legal representative (checked with the application)</span>' : `<select class="sel" data-mem-onb="${esc(m.id)}" aria-label="Identity check for ${esc(personOf(m))}">${Object.entries(ONB).map(([k2, t]) => `<option value="${k2}" ${m.onboarding_status === k2 ? 'selected' : ''}>${t}</option>`).join('')}</select>${m.liveness_done_at ? `<div class="sub">Liveness done ${day(m.liveness_done_at)}</div>` : ''}${m.id_document ? `<div class="sub">${m.id_document.type === 'national_id' ? 'National ID' : 'Passport'} ${esc(m.id_document.number || '')}${m.id_document.issue_date ? ` · issued ${esc(m.id_document.issue_date)}` : ''}</div><div class="actions" style="margin-top:4px">${mode === 'live' && m.id_document.front ? `<button class="btn sm ghost" data-doc="${esc(m.id_document.front)}">Front</button>` : ''}${mode === 'live' && m.id_document.back ? `<button class="btn sm ghost" data-doc="${esc(m.id_document.back)}">Back</button>` : ''}</div>` : ''}${m.verification_note ? `<div class="sub">“${esc(m.verification_note)}”</div>` : ''}`}</td>
+        <td><select class="sel" data-mem-role="${esc(m.id)}" aria-label="Card role for ${esc(personOf(m))}"><option value="none" ${m.card_role === 'none' ? 'selected' : ''}>No card role</option><option value="card_issuer" ${m.card_role === 'card_issuer' ? 'selected' : ''}>Card issuer</option><option value="card_manager" ${m.card_role === 'card_manager' ? 'selected' : ''}>Card manager</option></select></td>
+        <td class="n"><button class="btn sm" data-mem-save="${esc(m.id)}">Save</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">No members yet. They’re listed once the legal representative sends the application (needs supabase-setup/10-business-team.sql).</td></tr>'}</tbody></table>
+      <p class="note">Setting an identity check to Verified or Failed notifies the member (in-app, push and email) and the legal representative. Card roles notify the member too.</p></div>
+      <div class="panel" style="margin-top:16px"><div class="ph"><h3>Director change requests</h3></div>
+      ${ds.filter((d) => d.decision === 'changes_requested').length ? `<table><tbody>${ds.filter((d) => d.decision === 'changes_requested').map((d) => `<tr><td><b>${esc(personOf(ms.find((m) => m.id === d.member_id) || {}))}</b> · ${esc(SECTION[d.section] || d.section)}<div class="sub">${esc(d.reason || '')}</div></td><td class="n sub">${day(d.decided_at)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No open change requests.</div>'}</div>`;
+  }
+  if (S.tab === 'accounts') {
+    return `<div class="panel scroll"><table><thead><tr><th>Currency</th><th>IBAN / BIC</th><th>Status</th><th class="n">Balance</th><th class="n">Opened</th><th></th></tr></thead><tbody>
+    ${u.accounts.map((a) => `<tr><td><b>${esc(a.currency)}</b></td><td style="white-space:nowrap">${esc(a.iban || '—')}<div class="sub">${esc(a.bic || '')}</div></td>
+      <td><select class="sel" data-acc-status="${esc(a.currency)}" aria-label="Status of ${esc(a.currency)} account"><option value="active" ${a.status !== 'frozen' ? 'selected' : ''}>Active</option><option value="frozen" ${a.status === 'frozen' ? 'selected' : ''}>Frozen</option></select></td>
+      <td class="n"><input class="cell-in" type="number" step="0.01" data-acc-bal="${esc(a.currency)}" value="${Number(a.balance || 0).toFixed(2)}" aria-label="Balance of ${esc(a.currency)} account"></td><td class="n sub">${day(a.opened_at)}</td>
+      <td class="n"><div class="actions" style="justify-content:flex-end"><button class="btn sm" data-acc-save="${esc(a.currency)}">Save</button><button class="btn sm ghost" data-acc-del="${esc(a.currency)}" style="color:var(--red)">Delete</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No currency accounts.</td></tr>'}</tbody></table>
+    <p class="note">Balance edits are for corrections in this demo setup. With a real ledger, post an adjustment transaction instead.</p></div>`;
+  }
+  if (S.tab === 'cards') {
+    return `<div class="panel scroll"><table><thead><tr><th>Card</th><th>Type</th><th>Nickname</th><th>Status</th><th class="n">Balance</th><th></th></tr></thead><tbody>
+    ${u.cards.map((c) => `<tr><td style="white-space:nowrap"><b>•••• ${esc(c.last4)}</b><div class="sub">${esc(c.holder || 'No name')} · exp ${esc(c.expiry || '—')}</div>${physCell(c)}</td>
+      <td>${c.form === 'physical' ? 'Physical' : 'Virtual'} ${c.product === 'prepaid' ? 'prepaid' : 'debit'}</td>
+      <td><input class="cell-in w" data-card-nick="${esc(c.id)}" value="${esc(c.nickname || '')}" aria-label="Nickname"></td>
+      <td><select class="sel" data-card-status="${esc(c.id)}" aria-label="Card status">${Object.entries(CARD).filter(([k2]) => k2 !== 'shipping' || c.status === 'shipping').map(([k2, [t]]) => `<option value="${k2}" ${c.status === k2 ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td class="n">${c.product === 'prepaid' ? `<input class="cell-in" type="number" step="0.01" data-card-bal="${esc(c.id)}" value="${Number(c.balance || 0).toFixed(2)}" aria-label="Prepaid balance">` : '—'}</td>
+      <td class="n"><div class="actions" style="justify-content:flex-end"><button class="btn sm" data-card-save="${esc(c.id)}">Save</button><button class="btn sm ghost" data-card-del="${esc(c.id)}" style="color:var(--red)">Delete</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No cards.</td></tr>'}</tbody></table>
+    <p class="note">Only the last 4 digits are stored on the server. Blocking a card here blocks it in the user’s app at its next sync.</p></div>`;
+  }
+  return `<div class="grid2"><div class="panel"><div class="ph"><h3>Linked cards (used to add money)</h3></div><table><tbody>
+    ${u.linked.map((l) => `<tr><td>${esc((l.brand || 'card').toUpperCase())} •••• ${esc(l.last4)}<div class="sub">${esc(l.nickname || '')} · ${esc(l.kind || '')} · exp ${esc(l.expiry || '—')}</div></td><td class="n"><button class="btn sm ghost" data-linked-del="${esc(l.id)}" style="color:var(--red)">Remove</button></td></tr>`).join('') || '<tr><td class="empty">No linked cards.</td></tr>'}</tbody></table></div>
+    <div class="panel"><div class="ph"><h3>Recipients</h3></div><table><tbody>
+    ${u.recipients.map((r) => `<tr><td><input class="cell-in w" data-rec-name="${esc(r.id)}" value="${esc(r.name)}" aria-label="Recipient name"><div class="sub" style="margin-top:4px">${esc((r.kind || '').toUpperCase())} · ${esc(r.iban || '')}${r.bank ? ` · ${esc(r.bank)}` : ''}</div></td><td class="n"><div class="actions" style="justify-content:flex-end"><button class="btn sm" data-rec-save="${esc(r.id)}">Save</button><button class="btn sm ghost" data-rec-del="${esc(r.id)}" style="color:var(--red)">Delete</button></div></td></tr>`).join('') || '<tr><td class="empty">No recipients.</td></tr>'}</tbody></table></div></div>`;
+}
+
+function render() {
+  if (!S.admin) return;
+  nav();
+  $('#main').innerHTML = ({ overview: viewOverview, users: viewUsers, queue: viewQueue, accounts: viewAccounts, cards: viewCards, payments: viewPayments, banks: viewBanks, user: viewUser }[S.view] || viewOverview)();
+  if (mode === 'demo') $('#main').insertAdjacentHTML('beforeend', '<p class="sub" style="margin-top:24px">Sample users for review. <button class="btn sm ghost" data-a="reset-demo">Reset demo data</button></p>');
+  const qi = $('#q'); if (qi) { qi.oninput = () => { S.q = qi.value; const pos = qi.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); }; }
+  const fi = $('#filter'); if (fi) fi.onchange = () => { S.filter = fi.value; render(); };
+  document.querySelectorAll('[data-type]').forEach((b) => { b.onclick = () => { S.type = b.dataset.type; render(); }; });
+}
+
+/* ------------------------------------------------------------------ events */
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('button, tr.click'); if (!t) return;
+  const d = t.dataset;
+  if (d.logout !== undefined) return $('#logout').click();
+  if (d.go) return go(d.go);
+  if (d.user && !e.target.closest('button:not(.click)')) return go('user', { userId: d.user, tab: d.tab || 'profile' });
+  if (d.tabbtn) { S.tab = d.tabbtn; return render(); }
+  const u = user(); const id = S.userId;
+  switch (d.a) {
+    case 'reset-demo': if (await modal({ title: 'Reset demo data?', body: 'All changes you made to the sample users will be undone.', ok: 'Reset' })) { demo.reset(); await refresh(); toast('Demo data reset'); } return;
+    case 'approve': if (await modal({ title: `Verify ${nameOf(u)}?`, body: isBiz(u) && (u.kyb?.members || []).length && u.kyb?.director_stage !== 'directors_approved'
+      ? 'Not every director has approved this application yet (see Team & approvals). Verify anyway? The company and every member are notified.'
+      : isBiz(u) ? 'The business account becomes fully active. The legal representative and every member get a notification (in-app, push and email).' : 'Their account becomes fully active and they get a notification in the app and by email.', ok: 'Verify profile' })) await act(() => db.setStatus(id, 'approved'), 'Profile verified'); return;
+    case 'reject': { const n = await modal({ title: 'Reject verification', body: 'Tell the user what to fix. They’ll see this in the app.', ok: 'Reject', danger: true, note: true, notePlaceholder: 'e.g. The passport photo is blurred. Please upload a clearer one.' }); if (n !== null) await act(() => db.setStatus(id, 'rejected', n), 'Verification rejected'); return; }
+    case 'revoke': if (await modal({ title: 'Withdraw verification?', body: 'The profile goes back to “Pending review”.', ok: 'Withdraw', danger: true })) await act(() => db.setStatus(id, 'submitted'), 'Verification withdrawn'); return;
+    case 'delete-user': if (await modal({ title: `Delete ${nameOf(u)}?`, body: 'This deletes the user and all their accounts, cards, recipients and documents. It can’t be undone.', ok: 'Delete user', danger: true })) { await act(() => db.deleteUser(id), 'User deleted'); go('users'); } return;
+    case 'save-profile': {
+      const kyc = {}, prof = {};
+      document.querySelectorAll('[data-key]').forEach((i) => { (i.dataset.src === 'profile' ? prof : kyc)[i.dataset.key] = i.value.trim(); });
+      if (prof.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(prof.email)) return toast('Enter a valid email address');
+      await act(async () => { await db.updateProfile(id, prof); if (Object.keys(kyc).length) await db.updateApp(id, kyc); }, 'Changes saved'); return;
+    }
+  }
+  if (d.bankEdit) { S.editBank = d.bankEdit; S.creditBank = null; return render(); }
+  if (d.bankCredit) { S.creditBank = d.bankCredit; S.editBank = null; return render(); }
+  if (d.bankDel) { const b = S.banks.find((x) => x.id === d.bankDel); if (await modal({ title: `Delete ${b?.holder || 'this account'}?`, body: 'Users can still send to this IBAN, but the money won’t be credited anywhere.', ok: 'Delete', danger: true })) return act(() => db.deleteBank(d.bankDel), 'Test account deleted'); return; }
+  switch (d.a) {
+    case 'bank-add': S.editBank = 'new'; S.creditBank = null; return render();
+    case 'bank-cancel': S.editBank = null; return render();
+    case 'credit-cancel': S.creditBank = null; return render();
+    case 'bank-save': {
+      const data = {}; document.querySelectorAll('[data-bank-f]').forEach((i) => { data[i.dataset.bankF] = i.value.trim(); });
+      data.balance = Math.round(Number(data.balance || 0) * 100) / 100;
+      if (!data.holder) return toast('Enter the account holder');
+      const c = data.iban.replace(/\s/g, '').toUpperCase();
+      if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(c)) return toast('Enter a valid IBAN');
+      data.iban = c.replace(/(.{4})/g, '$1 ').trim(); data.bic = data.bic.toUpperCase();
+      const id = S.editBank === 'new' ? null : S.editBank; S.editBank = null;
+      return act(() => db.saveBank(id, data), id ? 'Test account saved' : 'Test account added');
+    }
+    case 'credit-send': {
+      const to = $('#cr-to').value, amt = Math.round(Number($('#cr-amt').value) * 100) / 100, note = $('#cr-note').value.trim();
+      if (!to) return toast('Choose a OneVault account'); if (!(amt > 0)) return toast('Enter an amount');
+      const bankId = S.creditBank; S.creditBank = null;
+      return act(() => db.creditUser(bankId, to, amt, note), 'Money sent. It shows in the user’s app within 30 seconds.');
+    }
+  }
+  if (d.memSave) {
+    const m = (u.kyb?.members || []).find((x) => x.id === d.memSave); if (!m) return;
+    const onbSel = document.querySelector(`[data-mem-onb="${CSS.escape(d.memSave)}"]`), role = document.querySelector(`[data-mem-role="${CSS.escape(d.memSave)}"]`).value;
+    const onb = onbSel ? onbSel.value : m.onboarding_status;
+    let note = m.verification_note || null;
+    if (onb === 'verification_failed' && m.onboarding_status !== 'verification_failed') {
+      note = await modal({ title: `Identity check failed for ${personOf(m)}?`, body: 'Say what went wrong. They and the legal representative are told, and they can try again in the app.', ok: 'Mark as failed', danger: true, note: true, notePlaceholder: 'e.g. The passport photo is blurred.' });
+      if (note === null) return;
+    }
+    return act(async () => {
+      if (onb !== m.onboarding_status) await db.updateMember(id, m.id, { onboarding_status: onb, verification_note: onb === 'verification_failed' ? note : null });
+      if (role !== m.card_role) await db.setCardRole(id, m.id, role);
+    }, 'Member saved');
+  }
+  if (d.accSave) { const bal = Number(document.querySelector(`[data-acc-bal="${CSS.escape(d.accSave)}"]`).value); if (!Number.isFinite(bal)) return toast('Enter a valid balance'); return act(() => db.updateAccount(id, d.accSave, { balance: Math.round(bal * 100) / 100, status: document.querySelector(`[data-acc-status="${CSS.escape(d.accSave)}"]`).value }), `${d.accSave} account saved`); }
+  if (d.accDel) { if (d.accDel === 'EUR' && !(await modal({ title: 'Delete the Euro account?', body: 'It’s the user’s main account. The app will reopen it empty at the next sync.', ok: 'Delete anyway', danger: true }))) return; if (d.accDel !== 'EUR' && !(await modal({ title: `Delete the ${d.accDel} account?`, body: 'The account and its balance are removed from the user’s app at the next sync.', ok: 'Delete', danger: true }))) return; return act(() => db.deleteAccount(id, d.accDel), 'Account deleted'); }
+  if (d.cardDispatch) { if (await modal({ title: 'Mark the physical card as dispatched?', body: 'The user’s app will show “Your physical card is on the way” and let them activate it when it arrives. They also get a notification.', ok: 'Mark as dispatched' })) return act(() => db.updateCard(id, d.cardDispatch, { physical_dispatched_at: new Date().toISOString() }), 'Marked as dispatched'); return; }
+  if (d.cardUndispatch) return act(() => db.updateCard(id, d.cardUndispatch, { physical_dispatched_at: null }), 'Back to “being printed”');
+  if (d.cardSave) { const patch = { nickname: document.querySelector(`[data-card-nick="${CSS.escape(d.cardSave)}"]`).value.trim(), status: document.querySelector(`[data-card-status="${CSS.escape(d.cardSave)}"]`).value }; const b = document.querySelector(`[data-card-bal="${CSS.escape(d.cardSave)}"]`); if (b) patch.balance = Math.round(Number(b.value) * 100) / 100; return act(() => db.updateCard(id, d.cardSave, patch), 'Card saved'); }
+  if (d.cardDel) { if (await modal({ title: 'Delete this card?', body: 'It disappears from the user’s app at the next sync. To stop it being used, block it instead.', ok: 'Delete card', danger: true })) return act(() => db.deleteCard(id, d.cardDel), 'Card deleted'); return; }
+  if (d.linkedDel) { if (await modal({ title: 'Remove linked card?', body: 'The user will have to add it again to top up from it.', ok: 'Remove', danger: true })) return act(() => db.deleteLinked(id, d.linkedDel), 'Linked card removed'); return; }
+  if (d.recSave) { const n = document.querySelector(`[data-rec-name="${CSS.escape(d.recSave)}"]`).value.trim(); if (!n) return toast('Enter a name'); return act(() => db.updateRecipient(id, d.recSave, { name: n }), 'Recipient saved'); }
+  if (d.recDel) { if (await modal({ title: 'Delete recipient?', body: 'It’s removed from the user’s saved recipients.', ok: 'Delete', danger: true })) return act(() => db.deleteRecipient(id, d.recDel), 'Recipient deleted'); return; }
+  if (d.req) { const ok = d.rs === 'approved'; const n = ok ? ((await modal({ title: 'Approve new document?', body: 'It replaces the document on file.', ok: 'Approve' })) ? '' : null) : await modal({ title: 'Reject document update', body: 'Say why, so the user can fix it.', ok: 'Reject', danger: true, note: true, notePlaceholder: 'e.g. The photo is cut off.' }); if (n !== null) return act(() => db.reviewRequest(id, d.req, d.rs, n), ok ? 'Document approved' : 'Document update rejected'); return; }
+  if (d.doc) { try { const url = await db.docUrl(d.doc); if (url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); } else toast('Couldn’t open the document'); } catch (er) { toast(er.message); } }
+});
+
+/* ------------------------------------------------------------------ start */
+(async () => {
+  if (mode === 'demo') demo.load();
+  try {
+    if (mode === 'demo' && sessionStorage.getItem('ov-admin-demo-session') === '1') { S.admin = { email: ADMIN.username }; return enter(); }
+    if (mode === 'live' && !inPreview) { const s = await live.session(); if (s) { S.admin = s; return enter(); } }
+  } catch { /* fall through to sign in */ }
+  showLogin();
+})();
+}
+</script>
+</body>
+</html>
