@@ -961,7 +961,10 @@ async function ntClick(d) {
       try {
         const r = await ntDb().send({ p_template: NS.tpl, p_title: NS.title.trim(), p_body: NS.body.trim(), p_cta: NS.cta.trim() || null, p_link: NS.link, p_channels: channels,
           p_kind: NS.mode, p_segment: NS.mode === 'segment' ? NS.seg : null, p_users: NS.mode === 'user' ? [NS.userId] : null, p_send_at: at, p_repeat: NS.when === 'repeat' });
-        toast(r.status === 'awaiting_approval' ? 'Sent to another admin for approval' : r.status === 'scheduled' && !r.recipients ? 'Scheduled' : `Sent to ${r.recipients} ${r.recipients === 1 ? 'person' : 'people'}`);
+        toast(r.status === 'awaiting_approval' ? 'Sent to another admin for approval'
+          : r.status === 'scheduled' && !r.recipients ? 'Scheduled'
+          : r.recipients ? `Sent to ${r.recipients} ${r.recipients === 1 ? 'person' : 'people'}${r.error ? ` · some failed: ${r.error}` : ''}`
+          : `Not sent: ${r.error || 'nobody received it. See History.'}`);
         if (r.status === 'awaiting_approval') NS.tab = 'history';
       } catch (e) { toast(e.message); }
       NS.busy = false; return ntLoad();
