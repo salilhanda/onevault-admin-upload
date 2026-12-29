@@ -140,6 +140,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 }
 </style>
 <style>
+.chip.nodot::before{display:none}
 /* Notifications page */
 .ntgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:20px;align-items:start}
 @media (max-width:1100px){.ntgrid{grid-template-columns:minmax(0,1fr)}}
@@ -216,7 +217,30 @@ const ICON_PER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const typeChip = (u) => (isBiz(u) ? `<span class="type t-biz">${ICON_BIZ}Business</span>` : `<span class="type t-per">${ICON_PER}Personal</span>`);
 /** Business: the company, with the representative underneath. */
 const repOf = (u) => [u.kyb?.representative?.first_name, u.kyb?.representative?.last_name].filter(Boolean).join(' ');
-const statusOf = (u) => appOf(u)?.status || 'not_started';
+// Where the customer is before they submit: the app saves the step on their profile (profiles.onboarding).
+const progOf = (u) => { const p = u.onboarding; return p && typeof p === 'object' && p.flow === (isBiz(u) ? 'kyb' : 'kyc') ? p : null; };
+const statusOf = (u) => {
+  const s = appOf(u)?.status;
+  if (s === 'submitted' || s === 'approved' || s === 'rejected') return s;
+  return (progOf(u)?.steps_done || 0) > 0 ? 'in_progress' : s || 'not_started';
+};
+const ONB_STEPS = {
+  kyc: [['basic', 'Basic Information'], ['tax', 'Tax & Financial Profile'], ['documents', 'Documents'], ['liveness', 'Liveness check']],
+  kyb: [['rep', 'Legal Representative'], ['company', 'Company Information'], ['ownership', 'Ownership & Control'], ['management', 'Management'], ['profile', 'Business Profile'], ['documents', 'Documents Verification']],
+};
+/** One line on where an unsubmitted customer stopped, e.g. "KYC step 3 of 4 · Documents". Empty once submitted. */
+const stageOf = (u) => {
+  const st = statusOf(u);
+  if (st !== 'not_started' && st !== 'in_progress') return '';
+  if (u.email_verified === false) return 'Signing up · email not verified yet';
+  if (u.phone_verified === false) return 'Signing up · phone not verified yet';
+  if (u.pin_set === false) return 'Signing up · PIN not set yet';
+  const flow = isBiz(u) ? 'KYB' : 'KYC', p = progOf(u);
+  if (!p) return `${flow} not started yet`;
+  const when = u.onboarding_at ? ` · ${day(u.onboarding_at)}` : '';
+  return p.next_label ? `${flow} step ${Math.min(p.steps_done + 1, p.steps_total)} of ${p.steps_total} · ${p.next_label}${when}` : `${flow} all steps done, not submitted${when}`;
+};
+const chipStage = (u) => { const t = stageOf(u); return chip(statusOf(u)) + (t ? `<div class="sub" style="margin-top:3px;white-space:nowrap">${esc(t)}</div>` : ''); };
 const STATUS = { approved: ['Verified', 'c-ok'], submitted: ['Pending review', 'c-wait'], in_progress: ['In progress', 'c-off'], not_started: ['Not started', 'c-off'], rejected: ['Rejected', 'c-bad'] };
 const chip = (s) => { const [t, c] = STATUS[s] || [s, 'c-off']; return `<span class="chip ${c}">${esc(t)}</span>`; };
 const CARD = { active: ['Active', 'c-ok'], blocked: ['Blocked', 'c-bad'], closed: ['Closed', 'c-off'], shipping: ['On the way', 'c-wait'] };
@@ -263,7 +287,7 @@ function demoSeed() {
       cards: [card('c3', 'debit', 'physical', 'active', '9012', 'ELENA CHARALAMBOUS')], linked: [], recipients: [{ id: 'r3', kind: 'swift', name: 'Global Imports Ltd', iban: 'GB33 BUKB 2020 1555 5555 55', bank: 'Barclays Bank', currencies: ['GBP'] }], requests: [] },
     { id: 'u-ana', email: 'ana.silva@outlook.com', phone: '+351 912345678', account_type: 'personal', created_at: ago(18), kyc: kyc('Ana', 'Silva', 'rejected', { title: 'Mrs', nationality: 'Portugal', review_note: 'Passport photo is blurred. Please upload a clearer photo.' }),
       accounts: [{ currency: 'EUR', iban: 'PT50 0002 0123 1234 5678 9015 4', bic: 'OVBACY2NXXX', balance: 0, status: 'frozen', opened_at: ago(18) }], cards: [], linked: [], recipients: [], requests: [] },
-    { id: 'u-omar', email: 'omar.h@gmail.com', phone: '+973 33445566', account_type: 'personal', created_at: ago(0.2), kyc: kyc('Omar', 'Haddad', 'in_progress', { nationality: 'Bahrain', document_number: '' }),
+    { id: 'u-omar', email: 'omar.h@gmail.com', phone: '+973 33445566', account_type: 'personal', created_at: ago(0.2), onboarding: { flow: 'kyc', done: ['basic'], next: 'tax', next_label: 'Tax & Financial Profile', steps_done: 1, steps_total: 4 }, onboarding_at: ago(0.1), kyc: kyc('Omar', 'Haddad', 'in_progress', { nationality: 'Bahrain', document_number: '' }),
       accounts: [], cards: [], linked: [], recipients: [], requests: [] },
     { id: 'u-lena', email: 'lena.vogel@web.de', phone: '+49 15112345678', account_type: 'personal', created_at: ago(55), kyc: kyc('Lena', 'Vogel', 'approved', { nationality: 'Germany', country: 'Germany', city: 'Berlin' }),
       accounts: [{ currency: 'EUR', iban: 'DE89 3704 0044 0532 0130 01', bic: 'OVBACY2NXXX', balance: 2310.4, status: 'active', opened_at: ago(55) }],
@@ -514,7 +538,7 @@ function viewOverview() {
   </div>
   <div class="grid2">
     <div class="panel"><div class="ph"><h3>Newest sign-ups</h3><span class="sp" style="flex:1"></span><button class="btn sm ghost" data-go="users">All users</button></div>
-      <div class="scroll"><table><tbody>${recent.map((u) => `<tr class="click" data-user="${esc(u.id)}"><td>${userCell(u)}</td><td>${chip(statusOf(u))}</td><td class="n sub">${day(u.created_at)}</td></tr>`).join('') || '<tr><td class="empty">No users yet.</td></tr>'}</tbody></table></div></div>
+      <div class="scroll"><table><tbody>${recent.map((u) => `<tr class="click" data-user="${esc(u.id)}"><td>${userCell(u)}</td><td>${chipStage(u)}</td><td class="n sub">${day(u.created_at)}</td></tr>`).join('') || '<tr><td class="empty">No users yet.</td></tr>'}</tbody></table></div></div>
     <div class="panel"><div class="ph"><h3>Waiting for review</h3><span class="sp" style="flex:1"></span><button class="btn sm ghost" data-go="queue">Open queue</button></div><div class="scroll">${queueTable(5)}</div></div>
   </div>`;
 }
@@ -526,7 +550,7 @@ function viewUsers() {
   return header('Users', `<div class="seg" role="group" aria-label="Account type">${segBtn('all', 'All', S.users.length)}${segBtn('personal', 'Personal', S.users.filter((u) => !isBiz(u)).length)}${segBtn('business', 'Business', S.users.filter(isBiz).length)}</div><input class="search" id="q" type="search" placeholder="Search name, email or phone" value="${esc(S.q)}" aria-label="Search users">
     <select class="sel" id="filter" aria-label="Filter by verification">${[['all', 'All statuses'], ...Object.entries(STATUS).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<option value="${k}" ${S.filter === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`) + `
   <div class="panel scroll"><table><thead><tr><th>User</th><th>Phone</th><th>Verification</th><th class="n">Accounts</th><th class="n">Cards</th><th class="n">Joined</th></tr></thead>
-  <tbody>${rows.map((u) => `<tr class="click" data-user="${esc(u.id)}"><td>${userCell(u)}</td><td style="white-space:nowrap">${esc(u.phone || '—')}</td><td>${chip(statusOf(u))}</td><td class="n">${u.accounts.length}</td><td class="n">${u.cards.length}</td><td class="n sub">${day(u.created_at)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">No users match.</td></tr>`}</tbody></table></div>`;
+  <tbody>${rows.map((u) => `<tr class="click" data-user="${esc(u.id)}"><td>${userCell(u)}</td><td style="white-space:nowrap">${esc(u.phone || '—')}</td><td>${chipStage(u)}</td><td class="n">${u.accounts.length}</td><td class="n">${u.cards.length}</td><td class="n sub">${day(u.created_at)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">No users match.</td></tr>`}</tbody></table></div>`;
 }
 
 function queueTable(limit) {
@@ -602,7 +626,7 @@ function viewUser() {
   const canReview = st === 'submitted' || st === 'rejected' || st === 'in_progress';
   return `<div class="top"><button class="btn sm ghost" data-go="users">← Users</button><span class="sp"></span>${mode === 'demo' ? '<span class="pill demo">Demo data</span>' : ''}</div>
   <div class="panel">
-    <div class="head"><span class="av${isBiz(u) ? ' biz' : ''}">${esc(initials(nameOf(u)))}</span><div style="flex:1;min-width:200px"><h3>${esc(nameOf(u))} ${typeChip(u)}</h3><div class="sub">${isBiz(u) && repOf(u) ? `Representative: ${esc(repOf(u))} · ` : ''}${esc(u.email || '')} · ${esc(u.phone || 'no phone')} · joined ${day(u.created_at)}</div><div style="margin-top:6px">${chip(st)}${app?.review_note && st === 'rejected' ? ` <span class="sub">“${esc(app.review_note)}”</span>` : ''}</div></div>
+    <div class="head"><span class="av${isBiz(u) ? ' biz' : ''}">${esc(initials(nameOf(u)))}</span><div style="flex:1;min-width:200px"><h3>${esc(nameOf(u))} ${typeChip(u)}</h3><div class="sub">${isBiz(u) && repOf(u) ? `Representative: ${esc(repOf(u))} · ` : ''}${esc(u.email || '')} · ${esc(u.phone || 'no phone')} · joined ${day(u.created_at)}</div><div style="margin-top:6px">${chip(st)}${stageOf(u) ? ` <span class="sub" style="margin-left:6px">${esc(stageOf(u))}</span>` : ''}${app?.review_note && st === 'rejected' ? ` <span class="sub">“${esc(app.review_note)}”</span>` : ''}</div></div>
       <div class="actions">${st !== 'approved' ? `<button class="btn ok" data-a="approve" ${app ? '' : 'disabled'}>Verify profile</button>` : ''}${canReview && app ? '<button class="btn ghost" data-a="reject">Reject</button>' : ''}${st === 'approved' ? '<button class="btn ghost" data-a="revoke">Withdraw verification</button>' : ''}<button class="btn ghost" data-a="delete-user" style="color:var(--red)">Delete user</button></div></div>
     <div class="tabs" role="tablist">${TABS.filter(([k]) => k !== 'team' || isBiz(u)).map(([k, t]) => `<button class="tab ${S.tab === k ? 'on' : ''}" role="tab" aria-selected="${S.tab === k}" data-tabbtn="${k}">${t}</button>`).join('')}</div>
   </div><div style="margin-top:16px">${userTab(u)}</div>`;
@@ -622,7 +646,13 @@ function userTab(u) {
   if (S.tab === 'verification') {
     const docs = mode === 'live' ? [['Front', k.document_front?.uri], ['Back', k.document_back?.uri], ['Proof of address', k.residency_proof?.uri]].filter((d) => d[1]) : [];
     const reqs = u.requests || [];
-    return `<div class="grid2"><div class="panel"><div class="ph"><h3>${u.account_type === 'business' ? 'Business application' : 'Identity & tax'}</h3><span style="flex:1"></span>${chip(statusOf(u))}</div>
+    const pr = progOf(u), stp = ONB_STEPS[isBiz(u) ? 'kyb' : 'kyc'];
+    const progress = stageOf(u) ? `<div class="panel" style="margin-bottom:16px"><div class="ph"><h3>Onboarding progress</h3><span style="flex:1"></span><span class="sub">${esc(stageOf(u))}</span></div>
+      <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px">
+      ${[['Email verified', u.email_verified !== false], ['Phone verified', u.phone_verified !== false], ['PIN set', u.pin_set !== false]].map(([t, ok]) => `<span class="chip nodot ${ok ? 'c-ok' : 'c-off'}">${ok ? '✓' : '○'} ${t}</span>`).join('')}
+      ${stp.map(([k, t]) => { const ok = pr?.done?.includes(k), nx = pr?.next === k; return `<span class="chip nodot ${ok ? 'c-ok' : nx ? 'c-wait' : 'c-off'}">${ok ? '✓' : nx ? '→' : '○'} ${esc(t)}</span>`; }).join('')}</div>
+      <p class="sub" style="margin:0 16px 12px">${pr ? 'Saved by the app as the customer moves through the steps. Their answers arrive when they submit.' : 'The app hasn’t saved a step yet. Customers on an older app version show here after they update and open it.'}</p></div>` : '';
+    return progress + `<div class="grid2"><div class="panel"><div class="ph"><h3>${u.account_type === 'business' ? 'Business application' : 'Identity & tax'}</h3><span style="flex:1"></span>${chip(statusOf(u))}</div>
       ${u.account_type === 'business' ? `<dl class="kv"><dt>Submitted</dt><dd>${day(u.kyb?.submitted_at)}</dd><dt>Revenue</dt><dd>${esc(u.kyb?.revenue_range)}</dd><dt>Industry</dt><dd>${esc(u.kyb?.industry)}</dd></dl>` : `
       <dl class="kv"><dt>Submitted</dt><dd>${day(k.submitted_at)}</dd><dt>Document</dt><dd>${k.document_type === 'national_id' ? 'National ID' : 'Passport'} · ${esc(v(k.document_number))}</dd><dt>Issue date</dt><dd>${esc(v(k.document_issue_date))}</dd>
       <dt>Nationality</dt><dd>${esc(v(k.nationality))}</dd><dt>Tax residency</dt><dd>${esc(v(k.tax_residency))} · TIN ${esc(v(k.tin))}</dd><dt>US citizen / PEP</dt><dd>${v(k.us_citizen)} / ${v(k.pep)}</dd>
@@ -730,7 +760,7 @@ const ntDemo = {
       if (st === 'approved') segs.push('verified', bal > 0 ? 'no_payment' : 'no_money', ...(biz ? ['biz_verified'] : []));
       if ((u.cards || []).some((c) => c.status === 'active')) segs.push('has_card');
       return { user_id: u.id, email: u.email, name: nameOf(u), first_name: (biz ? u.kyb?.representative?.first_name : k.first_name) || 'there', account_type: u.account_type,
-        status: st, steps_done: steps, next_step: ['Tell us about yourself', 'Tax & Financial Profile', 'Documents', 'Selfie check'][steps] || null,
+        status: st, steps_done: steps, next_step: ['Basic Information', 'Tax & Financial Profile', 'Documents', 'Liveness check'][steps] || null,
         sections_done: u.kyb ? 3 : 0, next_section: 'Management', company_name: u.kyb?.company?.name || 'your company', director_name: 'a director', segs };
     });
   },
