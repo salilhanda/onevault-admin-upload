@@ -139,6 +139,38 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
 }
 </style>
+<style>
+/* Notifications page */
+.ntgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:20px;align-items:start}
+@media (max-width:1100px){.ntgrid{grid-template-columns:minmax(0,1fr)}}
+.ntnum{width:24px;height:24px;border-radius:12px;background:var(--ink);color:var(--panel);font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
+.nttpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.nttpl{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-size:13px}
+.nttpl:hover{border-color:#C9C2B8}.nttpl.on{border-color:var(--orange);background:light-dark(#FFF8F4,#2A1A12)}
+.ntg{width:30px;height:30px;border-radius:15px;background:var(--soft);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.nttpl.on .ntg{background:var(--orange);color:#fff}
+.ntvar{border:0;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600;background:light-dark(#FFF1EA,#33200F);color:var(--amber)}
+.ntvar:hover{filter:brightness(.96)}
+.ntsegs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.ntseg{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);text-align:left}
+.ntseg b{font-size:18px}.ntseg span{font-size:12px;color:var(--muted)}
+.ntseg:hover{border-color:#C9C2B8}.ntseg.on{border-color:var(--orange);background:light-dark(#FFF8F4,#2A1A12)}
+.ntuser{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);width:100%}
+.ntuser:hover{border-color:#C9C2B8}.ntuser.on{border-color:var(--orange);background:light-dark(#FFF8F4,#2A1A12)}
+.ntchs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.ntch{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.ntsw{width:40px;height:24px;border-radius:12px;padding:3px;background:light-dark(#E4E7EC,#33363D);display:flex;flex:none;transition:background .15s}
+.ntsw span{width:18px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.ntsw.on{background:#12B76A}.ntsw.on span{transform:translateX(16px)}
+.ntwhen{height:38px;padding:0 16px;border-radius:100px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600}
+.ntwhen.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}.ntwhen[disabled]{opacity:.4;cursor:default}
+.ntbar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px 18px;border-radius:14px;background:#0B0B0C;color:#fff;position:sticky;bottom:12px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.ntbar b{color:#fff}
+.ntphone{border-radius:34px;padding:9px;background:#1A1A1C}
+.ntlock{border-radius:26px;padding:44px 12px 22px;min-height:320px;background:linear-gradient(170deg,#3A2418 0%,#120B08 55%,#050505 100%);color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ntclock{font-size:58px;font-weight:300;line-height:1}
+.ntpush{align-self:stretch;margin-top:24px;padding:12px;border-radius:18px;background:rgba(255,255,255,.18);display:flex;gap:10px}
+</style>
 <div id="app" class="app" hidden>
   <aside class="side">
     <div class="brand"><span class="mark">O</span> OneVault Admin</div>
@@ -437,14 +469,14 @@ async function act(fn, ok) { try { await fn(); if (ok) toast(ok); } catch (e) { 
 /* ------------------------------------------------------------------ login */
 function showLogin() {
   $('#app').hidden = true; $('#login').hidden = false;
-  document.querySelectorAll('.seg button').forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  document.querySelectorAll('.login .seg button').forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   $('#lhint').innerHTML = mode === 'demo'
     ? `Demo data only, changes stay in this browser.<br>Username <b>${esc(ADMIN.username)}</b> · Password <b>${esc(ADMIN.password)}</b>`
     : (inPreview ? 'Live mode needs the admin app opened on your computer (the claude.ai preview can’t reach Supabase). Open the hosted admin site or “OneVault Admin.zip”.' : `Signs in to Supabase with the admin account from ADMIN_SETUP.md (default <b>${esc(ADMIN.username)}</b>).`);
   $('#lu').value = mode === 'demo' ? ADMIN.username : '';
   $('#lp').value = ''; $('#lerr').textContent = '';
 }
-document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => { mode = b.dataset.mode; db = mode === 'live' ? live : demo; try { localStorage.setItem('ov-admin-mode', mode); } catch {} if (mode === 'demo') demo.load(); showLogin(); });
+document.querySelectorAll('.login .seg button').forEach((b) => b.onclick = () => { NS.loaded = false; NS.templates = []; NS.tpl = null; mode = b.dataset.mode; db = mode === 'live' ? live : demo; try { localStorage.setItem('ov-admin-mode', mode); } catch {} if (mode === 'demo') demo.load(); showLogin(); });
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const btn = $('#lbtn'); btn.disabled = true; btn.textContent = 'Signing in…'; $('#lerr').textContent = '';
@@ -453,11 +485,11 @@ $('#loginForm').onsubmit = async (e) => {
   finally { btn.disabled = false; btn.textContent = 'Sign in'; }
 };
 async function enter() { $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = S.admin.email; await refresh(); }
-$('#logout').onclick = async () => { await db.signOut(); S.admin = null; try { sessionStorage.removeItem('ov-admin-demo-session'); } catch {} showLogin(); };
+$('#logout').onclick = async () => { await db.signOut(); S.admin = null; NS.loaded = false; NS.templates = []; NS.tpl = null; NS.people = []; NS.sends = []; try { sessionStorage.removeItem('ov-admin-demo-session'); } catch {} showLogin(); };
 
 /* ------------------------------------------------------------------ views */
 const pendingCount = () => S.users.filter((u) => statusOf(u) === 'submitted').length + S.users.reduce((n, u) => n + u.requests.filter((r) => r.status === 'pending').length, 0);
-const NAV = [['overview', 'Overview'], ['users', 'Users'], ['queue', 'Verification queue'], ['accounts', 'Accounts'], ['cards', 'Cards'], ['payments', 'Payments'], ['banks', 'Test bank accounts']];
+const NAV = [['overview', 'Overview'], ['users', 'Users'], ['queue', 'Verification queue'], ['accounts', 'Accounts'], ['cards', 'Cards'], ['payments', 'Payments'], ['notify', 'Notifications'], ['banks', 'Test bank accounts']];
 function nav() {
   const p = pendingCount();
   const html = NAV.map(([k, t]) => `<button class="nav ${S.view === k || (k === 'users' && S.view === 'user') ? 'on' : ''}" data-go="${k}">${t}${k === 'queue' && p ? `<span class="n">${p}</span>` : ''}</button>`).join('');
@@ -640,10 +672,328 @@ function userTab(u) {
     ${u.recipients.map((r) => `<tr><td><input class="cell-in w" data-rec-name="${esc(r.id)}" value="${esc(r.name)}" aria-label="Recipient name"><div class="sub" style="margin-top:4px">${esc((r.kind || '').toUpperCase())} · ${esc(r.iban || '')}${r.bank ? ` · ${esc(r.bank)}` : ''}</div></td><td class="n"><div class="actions" style="justify-content:flex-end"><button class="btn sm" data-rec-save="${esc(r.id)}">Save</button><button class="btn sm ghost" data-rec-del="${esc(r.id)}" style="color:var(--red)">Delete</button></div></td></tr>`).join('') || '<tr><td class="empty">No recipients.</td></tr>'}</tbody></table></div></div>`;
 }
 
+/* ------------------------------------------------------------------ notifications (supabase-setup/11-notification-campaigns.sql) */
+const NT_SEGS = [
+  ['kyc_not_started', 'KYC not started'], ['kyc_in_progress', 'KYC in progress'], ['kyc_docs', 'KYC · documents missing'], ['kyc_selfie', 'KYC · selfie missing'],
+  ['kyb_not_started', 'KYB not started'], ['kyb_in_progress', 'KYB in progress'], ['kyb_director', 'Waiting on a director'], ['needs_info', 'Needs a new document'],
+  ['no_money', 'Verified, no money yet'], ['no_payment', 'Has money, no payment yet'], ['has_card', 'Has an active card'], ['biz_one_member', 'Business with one member'],
+  ['verified', 'All verified'], ['personal', 'All personal'], ['business', 'All business'],
+];
+const NT_SEG_NAME = Object.fromEntries([...NT_SEGS, ['kyc_tax', 'KYC · tax step next'], ['biz_verified', 'Verified businesses'], ['all', 'Everyone']]);
+const NT_SCREENS = [['/home', 'Home'], ['/kyc', 'KYC verification'], ['/kyb', 'KYB verification'], ['/add-money', 'Add money'], ['/send', 'Send money'], ['/cards', 'Cards'], ['/business/mandates', 'Payment approvals'], ['/company/members', 'Team'], ['/profile', 'Profile']];
+const NT_CH = [['push', 'Push', 'Lock screen'], ['inapp', 'In-app', 'Home banner + bell'], ['email', 'Email', 'Same words, with a button']];
+const NT_GLYPH = { kyc_start: '1', kyc_progress: '2', kyc_docs: '3', kyc_live: '4', kyb_start: 'B', kyb_progress: 'B', kyb_director: 'D', needs_info: '!', verified: '✓', add_money: '€', first_payment: '→', apple_pay: 'W', biz_rules: 'R', biz_team: 'T' };
+const NT_VARS = ['{first_name}', '{company_name}', '{steps_done}', '{next_step}', '{sections_done}', '{next_section}', '{director_name}'];
+const NT_STATUS = { awaiting_approval: ['Needs approval', 'c-wait'], scheduled: ['Scheduled', 'c-wait'], sending: ['Sending', 'c-wait'], sent: ['Sent', 'c-ok'], cancelled: ['Cancelled', 'c-off'], failed: ['Failed', 'c-bad'] };
+const NT_SEED = [
+  ['kyc_start', 'Verification', 'KYC not started', 'kyc_not_started', null, 'Finish setting up your account', 'Hi {first_name}, verify your ID in about 5 minutes to start sending money.', 'Start verification', '/kyc', ['push', 'inapp', 'email'], 24, 72, 3],
+  ['kyc_progress', 'Verification', 'KYC in progress', 'kyc_tax', 'kyc_in_progress', 'You’re {steps_done} of 4 steps done', 'Pick up where you left off. {next_step} is next.', 'Continue', '/kyc', ['push', 'inapp'], 24, 72, 3],
+  ['kyc_docs', 'Verification', 'Documents missing', 'kyc_docs', null, 'Upload your documents', 'Have your national ID or passport and proof of address ready. It takes 2 minutes.', 'Upload now', '/kyc', ['push', 'email'], 48, 72, 3],
+  ['kyc_live', 'Verification', 'Selfie missing', 'kyc_selfie', null, 'One last step: a quick selfie', 'It takes less than 30 seconds. Then we can verify you.', 'Take selfie', '/kyc', ['push', 'inapp'], 24, 72, 3],
+  ['kyb_start', 'Verification', 'KYB not started', 'kyb_not_started', null, 'Verify {company_name}', 'Six short sections. Your progress is saved as you go.', 'Start', '/kyb', ['push', 'inapp', 'email'], 24, 72, 3],
+  ['kyb_progress', 'Verification', 'KYB in progress', 'kyb_in_progress', null, '{sections_done} of 6 sections done', '{next_section} is next for {company_name}.', 'Continue', '/kyb', ['push', 'email'], 48, 72, 3],
+  ['kyb_director', 'Verification', 'Director approval', 'kyb_director', null, 'Waiting for {director_name}', '{director_name} still needs to approve {company_name}’s application. We’ve emailed them again.', 'View status', '/home', ['email', 'inapp'], 48, 72, 2],
+  ['needs_info', 'Verification', 'Needs a new document', 'needs_info', null, 'We need a clearer photo of your ID', 'Your last photo was blurry. Upload a new one so we can finish verifying you.', 'Upload again', '/kyc', ['push', 'inapp', 'email'], 0, null, 1],
+  ['verified', 'First steps', 'Account ready', 'verified', null, 'Your account is ready', 'You’re verified. Your EUR IBAN is live, so add money to get started.', 'Add money', '/add-money', ['push', 'inapp', 'email'], 0, null, 1],
+  ['add_money', 'First steps', 'Add money', 'no_money', null, 'Add money to your account', 'Share your IBAN or transfer from another bank. It usually arrives the same day.', 'Add money', '/add-money', ['push', 'inapp'], 48, 120, 2],
+  ['first_payment', 'First steps', 'Send first payment', 'no_payment', null, 'Send your first payment', 'It’s free between OneVault accounts and takes seconds.', 'Send money', '/send', ['push', 'inapp'], 120, 168, 2],
+  ['apple_pay', 'First steps', 'Add to Apple Pay', 'has_card', null, 'Add your card to Apple Pay', 'Pay in shops and online with your iPhone. It takes a few taps.', 'Open cards', '/cards', ['push', 'inapp'], 72, null, 1],
+  ['biz_rules', 'Business setup', 'Approvals not set', 'biz_verified', null, 'Set who approves payments', 'Add signatories and mandate rules before {company_name}’s first payment.', 'Set up', '/business/mandates', ['push', 'inapp', 'email'], 24, null, 1],
+  ['biz_team', 'Business setup', 'Invite your team', 'biz_one_member', null, 'Invite your team', 'Give colleagues their own login and set what each person can do.', 'Invite', '/company/members', ['inapp', 'email'], 168, null, 1],
+].map(([key, grp, name, audience, goal, title, body, cta, link, channels, wait_hours, repeat_hours, max_sends], i) => ({ key, grp, name, audience, goal, title, body, cta, link, channels, auto: false, wait_hours, repeat_hours, max_sends, sort: i }));
+
+const NS = { tab: 'send', loaded: false, loading: false, err: '', templates: [], people: [], sends: [], stats: {},
+  tpl: null, title: '', body: '', cta: '', link: '/home', ch: { push: true, inapp: true, email: false },
+  mode: 'user', seg: 'kyc_in_progress', q: '', userId: null, when: 'now', at: '', editKey: null, busy: false };
+
+const ntFill = (txt, p) => String(txt || '')
+  .replaceAll('{first_name}', p?.first_name || 'there').replaceAll('{company_name}', p?.company_name || 'your company')
+  .replaceAll('{steps_done}', String(p?.steps_done ?? 2)).replaceAll('{next_step}', p?.next_step || 'Documents')
+  .replaceAll('{sections_done}', String(p?.sections_done ?? 3)).replaceAll('{next_section}', p?.next_section || 'Management')
+  .replaceAll('{director_name}', p?.director_name || 'a director');
+const ntGoal = (t) => (t ? t.goal || t.audience : null);
+const ntCount = (seg) => NS.people.filter((p) => (p.segs || []).includes(seg)).length;
+
+/* Demo mode: groups worked out from the sample users, sends kept in this browser tab. */
+const ntDemo = {
+  sends: [],
+  people() {
+    return S.users.map((u) => {
+      const st = statusOf(u), biz = isBiz(u), k = u.kyc || {};
+      const steps = st === 'submitted' || st === 'approved' ? 4 : !k.first_name ? 0 : !k.employment_status ? 1 : !k.document_front ? 2 : 3;
+      const bal = (u.accounts || []).reduce((n, a) => n + Number(a.balance || 0), 0);
+      const open = st === 'not_started' || st === 'in_progress';
+      const segs = ['all', biz ? 'business' : 'personal'];
+      if (!biz && open) segs.push(steps === 0 ? 'kyc_not_started' : 'kyc_in_progress', ...(steps === 1 ? ['kyc_tax'] : steps === 2 ? ['kyc_docs'] : steps === 3 ? ['kyc_selfie'] : []));
+      if (biz && open) segs.push(u.kyb ? 'kyb_in_progress' : 'kyb_not_started');
+      if (st === 'rejected') segs.push('needs_info');
+      if (st === 'approved') segs.push('verified', bal > 0 ? 'no_payment' : 'no_money', ...(biz ? ['biz_verified'] : []));
+      if ((u.cards || []).some((c) => c.status === 'active')) segs.push('has_card');
+      return { user_id: u.id, email: u.email, name: nameOf(u), first_name: (biz ? u.kyb?.representative?.first_name : k.first_name) || 'there', account_type: u.account_type,
+        status: st, steps_done: steps, next_step: ['Tell us about yourself', 'Tax & Financial Profile', 'Documents', 'Selfie check'][steps] || null,
+        sections_done: u.kyb ? 3 : 0, next_section: 'Management', company_name: u.kyb?.company?.name || 'your company', director_name: 'a director', segs };
+    });
+  },
+  async load() { return { templates: NS.templates.length ? NS.templates : structuredClone(NT_SEED), people: this.people(), sends: this.sends, stats: {} }; },
+  async send(a) {
+    const n = a.p_kind === 'user' ? a.p_users.length : a.p_kind === 'all' ? NS.people.length : ntCount(a.p_segment);
+    const later = a.p_send_at && new Date(a.p_send_at) > new Date(Date.now() + 60000);
+    const row = { id: crypto.randomUUID(), template_key: a.p_template, title: a.p_title, body: a.p_body, channels: a.p_channels, audience_kind: a.p_kind, segment: a.p_segment, user_ids: a.p_users,
+      send_at: a.p_send_at || new Date().toISOString(), repeat_left: a.p_repeat ? 2 : 0, status: a.p_kind === 'all' ? 'awaiting_approval' : later ? 'scheduled' : a.p_repeat ? 'scheduled' : 'sent',
+      recipients: a.p_kind === 'all' || later ? 0 : n, created_by_email: ADMIN.username, created_at: new Date().toISOString() };
+    this.sends.unshift(row); return { status: row.status, recipients: row.recipients };
+  },
+  async approve(id) { const s = this.sends.find((x) => x.id === id); s.status = 'sent'; s.recipients = NS.people.length; return { recipients: s.recipients }; },
+  async cancel(id) { const s = this.sends.find((x) => x.id === id); s.status = 'cancelled'; },
+  async saveTemplate(key, patch) { Object.assign(NS.templates.find((t) => t.key === key), patch); },
+};
+const ntLive = {
+  async load() {
+    const sb = await live.client();
+    sb.rpc('admin_notif_process').then(() => {}, () => {}); // sends anything that is due (backup for the background job)
+    const [t, p, s, st] = await Promise.all([
+      sb.from('notification_templates').select('*').order('sort'),
+      sb.rpc('admin_notif_people'),
+      sb.from('notification_sends').select('*').order('created_at', { ascending: false }).limit(100),
+      sb.rpc('admin_notif_stats'),
+    ]);
+    if (t.error) throw new Error(/relation|does not exist|schema cache/i.test(t.error.message) ? 'Notifications aren’t set up yet. In Supabase → SQL Editor, run 11-notification-campaigns.sql, then reload this page.' : t.error.message);
+    return { templates: t.data, people: live.check(p), sends: live.check(s), stats: Object.fromEntries((st.data || []).map((r) => [r.template_key, r])) };
+  },
+  async send(a) { const sb = await live.client(); return live.check(await sb.rpc('admin_notif_send', a)); },
+  async approve(id) { const sb = await live.client(); return live.check(await sb.rpc('admin_notif_approve', { p_send: id })); },
+  async cancel(id) { const sb = await live.client(); live.check(await sb.rpc('admin_notif_cancel', { p_send: id })); },
+  async saveTemplate(key, patch) { const sb = await live.client(); live.check(await sb.from('notification_templates').update({ ...patch, updated_at: new Date().toISOString() }).eq('key', key)); },
+};
+const ntDb = () => (mode === 'live' ? ntLive : ntDemo);
+
+async function ntLoad() {
+  NS.loading = true;
+  try {
+    const r = await ntDb().load();
+    Object.assign(NS, r, { loaded: true, err: '' });
+    if (!NS.tpl && NS.templates.length) ntPick(NS.templates.find((t) => t.key === 'kyc_progress')?.key || NS.templates[0].key);
+  } catch (e) { NS.err = e.message; NS.loaded = true; }
+  NS.loading = false;
+  if (S.view === 'notify') render();
+}
+function ntPick(key) {
+  const t = NS.templates.find((x) => x.key === key); if (!t) return;
+  Object.assign(NS, { tpl: key, title: t.title, body: t.body, cta: t.cta || '', link: t.link || '/home', ch: { push: t.channels.includes('push'), inapp: t.channels.includes('inapp'), email: t.channels.includes('email') } });
+  if (NT_SEGS.some(([k]) => k === ntGoal(t))) NS.seg = ntGoal(t); else if (NT_SEGS.some(([k]) => k === t.audience)) NS.seg = t.audience;
+  if (!ntGoal(t) || ['verified', 'has_card', 'biz_verified'].includes(ntGoal(t))) { if (NS.when === 'repeat') NS.when = 'now'; }
+}
+const ntTpl = () => NS.templates.find((t) => t.key === NS.tpl);
+const ntCanRepeat = () => { const g = ntGoal(ntTpl()); return !!g && !['verified', 'has_card', 'biz_verified', 'biz_one_member'].includes(g); };
+const ntPreviewPerson = () => (NS.mode === 'user' ? NS.people.find((p) => p.user_id === NS.userId) : NS.people.find((p) => (p.segs || []).includes(NS.mode === 'all' ? 'all' : NS.seg))) || null;
+const ntRecipients = () => (NS.mode === 'user' ? (NS.userId ? 1 : 0) : NS.mode === 'all' ? NS.people.length : ntCount(NS.seg));
+
+function ntPreview() {
+  const p = ntPreviewPerson(), title = ntFill(NS.title, p), body = ntFill(NS.body, p);
+  const mark = '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#F2703B"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M16 16V6M16 16l8.7-5M16 16l8.7 5M16 16v10M16 16l-8.7 5M16 16l-8.7-5"/></g></svg>';
+  return `<p class="sub" style="margin:0 0 8px;font-weight:600">Preview · ${esc(p ? p.name : 'an example customer')}</p>
+    <div class="ntphone"><div class="ntlock"><div style="font-size:12px;opacity:.8">${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><div class="ntclock">9:41</div>
+      ${NS.ch.push ? `<div class="ntpush">${mark}<div style="flex:1;min-width:0"><div style="display:flex;font-size:11px;opacity:.75"><span style="flex:1;font-weight:600;letter-spacing:.3px">ONEVAULT</span><span>now</span></div><div style="font-weight:600;font-size:14px;margin-top:2px">${esc(title)}</div><div style="font-size:13px;opacity:.9;margin-top:2px">${esc(body)}</div></div></div>` : '<p style="margin-top:26px;font-size:13px;opacity:.7">Push is off for this message</p>'}
+    </div></div>
+    ${NS.ch.inapp ? `<div class="panel" style="margin-top:12px;padding:14px;background:#0B0B0C;color:#fff;border:0"><div style="font-weight:600">${esc(title)}</div><div style="font-size:13px;color:#B9BCC2;margin-top:2px">${esc(body)}</div>${NS.cta ? `<div style="display:flex;gap:8px;margin-top:12px"><span class="btn sm orange" style="flex:1">${esc(NS.cta)}</span><span class="btn sm ghost" style="color:#fff;border-color:rgba(255,255,255,.25)">Later</span></div>` : ''}<div class="sub" style="color:#8A8D93;margin-top:8px">Home banner and bell list · opens ${esc((NT_SCREENS.find((s) => s[0] === NS.link) || ['', NS.link])[1])}</div></div>` : ''}
+    ${NS.ch.email ? `<p class="sub" style="margin-top:10px">Email: same title and message${NS.cta ? `, with a “${esc(NS.cta)}” button that opens the app` : ''}.</p>` : ''}`;
+}
+function ntSummary() {
+  const chOn = NT_CH.filter(([k]) => NS.ch[k]).map(([, t]) => t.toLowerCase());
+  const n = ntRecipients(), who = NS.mode === 'user' ? (NS.people.find((p) => p.user_id === NS.userId)?.name || 'nobody yet') : `${n.toLocaleString('en-GB')} ${n === 1 ? 'person' : 'people'}`;
+  const t = ntTpl();
+  return chOn.length ? `Sending “${esc(t ? t.name : 'Custom message')}” to <b>${esc(who)}</b> by ${esc(chOn.join(', '))}${NS.when === 'later' && NS.at ? `, on ${esc(new Date(NS.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : ''}${NS.when === 'repeat' ? ', then again every 3 days until they finish (3 times at most)' : ''}.` : 'Turn on at least one way to send it.';
+}
+function ntUsersList() {
+  const q = NS.q.trim().toLowerCase();
+  const sel = NS.people.find((p) => p.user_id === NS.userId);
+  const rows = q ? NS.people.filter((p) => [p.name, p.email].join(' ').toLowerCase().includes(q)).slice(0, 6) : [];
+  const stage = (p) => (p.status === 'approved' ? 'Verified' : p.status === 'submitted' ? 'Pending review' : p.status === 'rejected' ? 'Rejected'
+    : p.account_type === 'business' ? (p.segs.includes('kyb_not_started') ? 'KYB not started' : `KYB ${p.sections_done} of 6`) : p.steps_done ? `KYC ${p.steps_done} of 4 steps` : 'KYC not started');
+  const card = (p, on) => `<button type="button" class="ntuser${on ? ' on' : ''}" data-na="user" data-id="${esc(p.user_id)}" aria-pressed="${on}"><span class="av">${esc(initials(p.name))}</span><span style="flex:1;min-width:0;text-align:left"><b style="display:block">${esc(p.name)}</b><span class="sub">${esc(p.email || '')}</span></span><span class="chip c-wait">${esc(stage(p))}</span></button>`;
+  return (sel && !q ? card(sel, true) : '') + rows.map((p) => card(p, p.user_id === NS.userId)).join('')
+    + (q && !rows.length ? '<p class="sub" style="margin:8px 2px">No customer matches.</p>' : '') + (!q && !sel ? '<p class="sub" style="margin:8px 2px">Type a name or email to find the customer.</p>' : '');
+}
+function ntRefreshLive() {
+  const pv = $('#ntprev'); if (pv) pv.innerHTML = ntPreview();
+  const sm = $('#ntsum'); if (sm) sm.innerHTML = ntSummary();
+  const ul = $('#ntusers'); if (ul) ul.innerHTML = ntUsersList();
+  const ln = $('#ntlen'); if (ln) ln.textContent = `${NS.title.length}/80 · ${NS.body.length}/300`;
+}
+
+function ntSendView() {
+  const groups = ['Verification', 'First steps', 'Business setup'];
+  const seg = (k, t) => `<button type="button" class="ntseg${NS.seg === k ? ' on' : ''}" data-na="seg" data-k="${k}" aria-pressed="${NS.seg === k}"><b>${ntCount(k).toLocaleString('en-GB')}</b><span>${esc(t)}</span></button>`;
+  const step = (n, t, right = '') => `<div class="ph"><span class="ntnum">${n}</span><h3>${t}</h3><span style="flex:1"></span>${right}</div>`;
+  return `<div class="ntgrid"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+    <div class="panel">${step(1, 'Message', '<span class="sub">Pick a ready message, then change the words if you need to</span>')}
+      <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+      ${groups.map((g) => `<div><p class="sub" style="margin:0 0 6px;font-weight:600">${g}</p><div class="nttpls">${NS.templates.filter((t) => t.grp === g).map((t) => `<button type="button" class="nttpl${NS.tpl === t.key ? ' on' : ''}" data-na="tpl" data-k="${esc(t.key)}" aria-pressed="${NS.tpl === t.key}"><span class="ntg">${esc(NT_GLYPH[t.key] || '•')}</span><span style="min-width:0"><b>${esc(t.name)}</b><span class="sub" style="display:block">${ntCount(ntGoal(t)).toLocaleString('en-GB')} ${ntCount(ntGoal(t)) === 1 ? 'person' : 'people'} right now</span></span></button>`).join('')}</div></div>`).join('')}
+      <div class="grid2" style="gap:12px">
+        <label class="fld"><span>Title</span><input class="in" data-nf="title" maxlength="80" value="${esc(NS.title)}"></label>
+        <label class="fld"><span>Button</span><input class="in" data-nf="cta" maxlength="24" value="${esc(NS.cta)}" placeholder="e.g. Continue"></label>
+      </div>
+      <label class="fld"><span>Message</span><textarea class="in" data-nf="body" maxlength="300" rows="2" style="height:auto;padding:10px 12px;resize:vertical">${esc(NS.body)}</textarea></label>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <label class="fld" style="flex-direction:row;align-items:center;gap:8px"><span>Opens</span><select class="sel" data-nf="link">${NT_SCREENS.map(([k, t]) => `<option value="${k}" ${NS.link === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <span class="sub" id="ntlen">${NS.title.length}/80 · ${NS.body.length}/300</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="sub">Add personal details:</span>${NT_VARS.map((v) => `<button type="button" class="ntvar" data-na="var" data-v="${v}">${v}</button>`).join('')}</div>
+      </div></div>
+
+    <div class="panel">${step(2, 'Who gets it')}
+      <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div class="seg" role="radiogroup" aria-label="Audience" style="display:flex">${[['user', 'One customer'], ['segment', 'A group'], ['all', 'Everyone']].map(([k, t]) => `<button type="button" style="flex:1" role="radio" data-na="mode" data-k="${k}" aria-checked="${NS.mode === k}" aria-pressed="${NS.mode === k}">${t}</button>`).join('')}</div>
+        ${NS.mode === 'user' ? `<input class="search" style="width:100%" id="ntq" type="search" placeholder="Search customers by name or email" value="${esc(NS.q)}" aria-label="Search customers"><div id="ntusers" style="display:flex;flex-direction:column;gap:6px">${ntUsersList()}</div>` : ''}
+        ${NS.mode === 'segment' ? `<div class="ntsegs">${NT_SEGS.map(([k, t]) => seg(k, t)).join('')}</div><p class="sub" style="margin:0">Groups update by themselves. People who finish the step before it sends are left out.</p>` : ''}
+        ${NS.mode === 'all' ? `<div class="note" style="margin:0;background:var(--amberbg);color:var(--amber)">This goes to all <b>${NS.people.length.toLocaleString('en-GB')}</b> customers, personal and business. Another admin must approve it in History before it sends.</div>` : ''}
+      </div></div>
+
+    <div class="panel">${step(3, 'How and when')}
+      <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div class="ntchs">${NT_CH.map(([k, t, s]) => `<button type="button" class="ntch" role="switch" aria-checked="${NS.ch[k]}" data-na="ch" data-k="${k}"><span style="flex:1;text-align:left"><b style="display:block">${t}</b><span class="sub">${s}</span></span><span class="ntsw${NS.ch[k] ? ' on' : ''}"><span></span></span></button>`).join('')}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          ${[['now', 'Send now'], ['later', 'Schedule'], ['repeat', 'Remind until they finish']].map(([k, t]) => `<button type="button" class="ntwhen${NS.when === k ? ' on' : ''}" data-na="when" data-k="${k}" aria-pressed="${NS.when === k}" ${k === 'repeat' && !ntCanRepeat() ? 'disabled title="Only for messages about a step the customer can finish"' : ''}>${t}</button>`).join('')}
+          ${NS.when === 'later' ? `<input class="cell-in w" type="datetime-local" data-nf="at" value="${esc(NS.at)}" aria-label="Send on">` : ''}
+        </div>
+        <p class="sub" style="margin:0">${NS.when === 'repeat' ? 'Sends now, then every 3 days, 3 times at most. Each person stops getting it once they finish the step.' : NS.when === 'later' ? 'Goes out within 10 minutes of the time you pick.' : 'Goes out as soon as you press Send.'}</p>
+      </div></div>
+
+    <div class="ntbar"><span id="ntsum" style="flex:1 1 260px">${ntSummary()}</span>
+      <button class="btn orange" data-na="send" ${NS.busy ? 'disabled' : ''}>${NS.busy ? 'Sending…' : NS.mode === 'all' ? 'Ask for approval' : NS.when === 'later' ? 'Schedule' : 'Send'}</button></div>
+  </div>
+  <div id="ntprev" style="min-width:0">${ntPreview()}</div></div>`;
+}
+
+function ntTemplatesView() {
+  const st = (k) => NS.stats[k] || { sent: 0, opened: 0, finished: 0 };
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+  const all = Object.values(NS.stats); const sent = all.reduce((n, r) => n + r.sent, 0), fin = all.reduce((n, r) => n + r.finished, 0);
+  const rule = (t) => (t.auto ? `Automatic: in “${NT_SEG_NAME[t.audience] || t.audience}” for ${t.wait_hours} h after sign-up${t.repeat_hours ? `, again every ${Math.round(t.repeat_hours / 24)} days` : ''}, ${t.max_sends} time${t.max_sends > 1 ? 's' : ''} at most` : `By hand · for “${NT_SEG_NAME[ntGoal(t)] || ntGoal(t)}”`);
+  const edit = (t) => `<tr><td colspan="6"><div class="grid2" style="gap:10px;padding:6px 0">
+      <label class="fld"><span>Name</span><input class="in" data-te="name" value="${esc(t.name)}"></label>
+      <label class="fld"><span>Title</span><input class="in" data-te="title" maxlength="80" value="${esc(t.title)}"></label>
+      <label class="fld" style="grid-column:1/-1"><span>Message</span><textarea class="in" data-te="body" maxlength="300" rows="2" style="height:auto;padding:10px 12px">${esc(t.body)}</textarea></label>
+      <label class="fld"><span>Button</span><input class="in" data-te="cta" maxlength="24" value="${esc(t.cta || '')}"></label>
+      <label class="fld"><span>Opens</span><select class="sel" data-te="link" style="height:46px">${NT_SCREENS.map(([k, x]) => `<option value="${k}" ${t.link === k ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <div class="fld"><span>Channels</span><div style="display:flex;gap:12px;padding-top:8px">${NT_CH.map(([k, x]) => `<label style="display:flex;gap:6px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" data-tech="${k}" ${t.channels.includes(k) ? 'checked' : ''}>${x}</label>`).join('')}</div></div>
+      <label class="fld"><span>Automatic: hours after sign-up</span><input class="in" type="number" min="0" data-te="wait_hours" value="${t.wait_hours}"></label>
+      <label class="fld"><span>Automatic: send again after (hours, empty = once)</span><input class="in" type="number" min="1" data-te="repeat_hours" value="${t.repeat_hours ?? ''}"></label>
+      <label class="fld"><span>Automatic: at most (times per person)</span><input class="in" type="number" min="1" max="10" data-te="max_sends" value="${t.max_sends}"></label>
+    </div><div class="actions" style="margin:8px 0"><button class="btn" data-na="tsave" data-k="${esc(t.key)}">Save template</button><button class="btn ghost" data-na="tcancel">Cancel</button></div></td></tr>`;
+  return `<div class="stats">
+      <div class="panel stat"><div class="k">Waiting to start KYC or KYB</div><div class="v">${(ntCount('kyc_not_started') + ntCount('kyb_not_started')).toLocaleString('en-GB')}</div><div class="sub">${ntCount('kyc_not_started')} personal · ${ntCount('kyb_not_started')} business</div></div>
+      <div class="panel stat"><div class="k">Stopped part way</div><div class="v">${(ntCount('kyc_in_progress') + ntCount('kyb_in_progress')).toLocaleString('en-GB')}</div><div class="sub">${ntCount('kyc_docs')} on documents · ${ntCount('kyc_selfie')} on the selfie</div></div>
+      <div class="panel stat"><div class="k">Verified, no payment yet</div><div class="v">${(ntCount('no_money') + ntCount('no_payment')).toLocaleString('en-GB')}</div><div class="sub">of ${ntCount('verified')} verified</div></div>
+      <div class="panel stat"><div class="k">Finished their step after a message</div><div class="v" style="color:var(--green)">${pct(fin, sent)}</div><div class="sub">last 30 days · ${sent} sent</div></div>
+    </div>
+    <div class="panel scroll"><div class="ph"><h3>Templates</h3><span style="flex:1"></span><span class="sub">Automatic ones go out by themselves, at most one a day per customer. Any template can also be sent by hand.</span></div>
+    <table style="min-width:960px"><thead><tr><th>Template</th><th>What the customer sees</th><th>Sends when</th><th>Channels</th><th>Automatic</th><th class="n">Opened · Finished</th></tr></thead><tbody>
+    ${NS.templates.map((t) => (NS.editKey === t.key ? edit(t) : `<tr>
+      <td style="width:210px"><div class="who"><span class="ntg">${esc(NT_GLYPH[t.key] || '•')}</span><div><b>${esc(t.name)}</b><div class="sub">${esc(t.grp)}</div></div></div></td>
+      <td><b style="font-size:13px">${esc(t.title)}</b><div class="sub">${esc(t.body)}</div><button class="btn sm ghost" style="margin-top:6px" data-na="tedit" data-k="${esc(t.key)}">Edit</button> <button class="btn sm ghost" style="margin-top:6px" data-na="tuse" data-k="${esc(t.key)}">Send this</button></td>
+      <td class="sub" style="width:230px">${esc(rule(t))}</td>
+      <td style="width:150px">${t.channels.map((c) => `<span class="pill" style="margin:0 4px 4px 0;display:inline-block">${esc((NT_CH.find((x) => x[0] === c) || [, c])[1])}</span>`).join('')}</td>
+      <td style="width:110px"><button type="button" class="ntch" style="padding:0;border:0;background:none" role="switch" aria-checked="${t.auto}" aria-label="Send ${esc(t.name)} automatically" data-na="tauto" data-k="${esc(t.key)}"><span class="ntsw${t.auto ? ' on' : ''}"><span></span></span></button></td>
+      <td class="n" style="width:130px">${st(t.key).sent ? `${pct(st(t.key).opened, st(t.key).sent)} · ${pct(st(t.key).finished, st(t.key).sent)}<div class="sub">${st(t.key).sent} sent</div>` : '<span class="sub">Not sent yet</span>'}</td></tr>`)).join('')}
+    </tbody></table></div>
+    <p class="sub" style="margin-top:10px">“Opened” counts people who opened it in the app’s bell list or banner. “Finished” counts people who are no longer in the template’s group, for example they uploaded their documents.</p>`;
+}
+
+function ntHistoryView() {
+  const who = (s) => (s.audience_kind === 'user' ? (s.user_ids || []).map((id) => NS.people.find((p) => p.user_id === id)?.name || 'Deleted customer').join(', ')
+    : s.audience_kind === 'all' ? 'Everyone' : s.audience_kind === 'auto' ? `Automatic · ${NT_SEG_NAME[s.segment] || s.segment}` : NT_SEG_NAME[s.segment] || s.segment);
+  return `<div class="panel scroll"><table style="min-width:900px"><thead><tr><th>When</th><th>Message</th><th>Who</th><th>Channels</th><th>Status</th><th class="n">People</th><th></th></tr></thead><tbody>
+    ${NS.sends.map((s) => { const [t, c] = NT_STATUS[s.status] || [s.status, 'c-off']; return `<tr>
+      <td class="sub" style="white-space:nowrap">${esc(new Date(s.status === 'scheduled' ? s.send_at : s.sent_at || s.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}${s.status === 'scheduled' && s.repeat_left ? '<div>next reminder</div>' : ''}</td>
+      <td><b style="font-size:13px">${esc(s.title)}</b><div class="sub">${esc(s.body)}</div></td>
+      <td>${esc(who(s))}<div class="sub">by ${esc(s.created_by_email || 'Automatic')}</div></td>
+      <td class="sub">${esc((s.channels || []).map((k) => (NT_CH.find((x) => x[0] === k) || [, k])[1]).join(', '))}</td>
+      <td><span class="chip ${c}">${t}</span>${s.error ? `<div class="sub">${esc(s.error)}</div>` : ''}</td>
+      <td class="n">${s.recipients || '—'}</td>
+      <td class="n"><div class="actions" style="justify-content:flex-end;flex-wrap:nowrap">${s.status === 'awaiting_approval' ? `<button class="btn sm ok" data-na="approve" data-k="${esc(s.id)}">Approve and send</button>` : ''}${['awaiting_approval', 'scheduled'].includes(s.status) ? `<button class="btn sm ghost" data-na="cancel" data-k="${esc(s.id)}" style="color:var(--red)">Cancel</button>` : ''}</div></td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Nothing sent yet.</td></tr>'}
+    </tbody></table></div>
+    <p class="sub" style="margin-top:10px">Messages to everyone wait here until another admin approves them. If you’re the only admin, you can approve your own.</p>`;
+}
+
+function viewNotify() {
+  if (!NS.loaded && !NS.loading) ntLoad();
+  const waiting = NS.sends.filter((s) => s.status === 'awaiting_approval').length;
+  const tabs = `<div class="seg" role="tablist">${[['send', 'Send'], ['templates', 'Templates'], ['history', 'History']].map(([k, t]) => `<button role="tab" data-na="tab" data-k="${k}" aria-selected="${NS.tab === k}" aria-pressed="${NS.tab === k}">${t}${k === 'history' && waiting ? `<span class="n">${waiting} to approve</span>` : ''}</button>`).join('')}</div>`;
+  const head = header('Notifications', tabs);
+  if (!NS.loaded) return head + '<div class="panel empty">Loading…</div>';
+  if (NS.err) return head + `<p class="note" style="margin:0">${esc(NS.err)}</p>`;
+  return head + (NS.tab === 'templates' ? ntTemplatesView() : NS.tab === 'history' ? ntHistoryView() : ntSendView());
+}
+
+function ntBind() {
+  document.querySelectorAll('[data-nf]').forEach((i) => {
+    const k = i.dataset.nf;
+    if (k === 'title' || k === 'body') i.onfocus = () => { NS.lastField = k; };
+    i[i.tagName === 'SELECT' || i.type === 'datetime-local' ? 'onchange' : 'oninput'] = () => { NS[k] = i.value; ntRefreshLive(); };
+  });
+  const q = $('#ntq'); if (q) q.oninput = () => { NS.q = q.value; ntRefreshLive(); };
+}
+
+async function ntClick(d) {
+  const k = d.k;
+  switch (d.na) {
+    case 'tab': NS.tab = k; NS.editKey = null; if (k !== 'send') ntLoad(); return render();
+    case 'tpl': ntPick(k); return render();
+    case 'tuse': ntPick(k); NS.tab = 'send'; return render();
+    case 'mode': NS.mode = k; return render();
+    case 'seg': NS.seg = k; return render();
+    case 'user': NS.userId = d.id; NS.q = ''; return render();
+    case 'ch': NS.ch[k] = !NS.ch[k]; return render();
+    case 'when': NS.when = k; if (k === 'later' && !NS.at) { const t = new Date(Date.now() + 864e5); t.setHours(10, 0, 0, 0); NS.at = new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); } return render();
+    case 'var': { const el = NS.lastField === 'title' ? 'title' : 'body'; NS[el] = `${NS[el]}${NS[el].endsWith(' ') || !NS[el] ? '' : ' '}${d.v}`; return render(); }
+    case 'send': {
+      const channels = NT_CH.map(([c]) => c).filter((c) => NS.ch[c]);
+      if (!channels.length) return toast('Turn on at least one way to send it');
+      if (!NS.title.trim() || !NS.body.trim()) return toast('Add a title and a message');
+      if (NS.mode === 'user' && !NS.userId) return toast('Choose a customer');
+      if (NS.mode === 'segment' && !ntCount(NS.seg)) return toast('Nobody is in this group right now');
+      let at = null;
+      if (NS.when === 'later') { const t = new Date(NS.at); if (!NS.at || isNaN(t)) return toast('Pick when to send it'); if (t < new Date()) return toast('Pick a time in the future'); at = t.toISOString(); }
+      const n = ntRecipients();
+      if (NS.mode !== 'user' && !(await modal({ title: NS.mode === 'all' ? 'Send to everyone?' : `Send to ${n.toLocaleString('en-GB')} people?`, body: NS.mode === 'all' ? 'It waits in History until another admin approves it.' : `“${NS.title}” goes to everyone in “${NT_SEG_NAME[NS.seg]}”${at ? ' at the time you picked' : ' now'}.`, ok: NS.mode === 'all' ? 'Ask for approval' : at ? 'Schedule' : 'Send' }))) return;
+      NS.busy = true; render();
+      try {
+        const r = await ntDb().send({ p_template: NS.tpl, p_title: NS.title.trim(), p_body: NS.body.trim(), p_cta: NS.cta.trim() || null, p_link: NS.link, p_channels: channels,
+          p_kind: NS.mode, p_segment: NS.mode === 'segment' ? NS.seg : null, p_users: NS.mode === 'user' ? [NS.userId] : null, p_send_at: at, p_repeat: NS.when === 'repeat' });
+        toast(r.status === 'awaiting_approval' ? 'Sent to another admin for approval' : r.status === 'scheduled' && !r.recipients ? 'Scheduled' : `Sent to ${r.recipients} ${r.recipients === 1 ? 'person' : 'people'}`);
+        if (r.status === 'awaiting_approval') NS.tab = 'history';
+      } catch (e) { toast(e.message); }
+      NS.busy = false; return ntLoad();
+    }
+    case 'approve': if (await modal({ title: 'Approve and send to everyone?', body: 'It goes to every customer now, on the channels chosen.', ok: 'Approve and send' })) { try { const r = await ntDb().approve(k); toast(`Sent to ${r.recipients} people`); } catch (e) { toast(e.message); } ntLoad(); } return;
+    case 'cancel': if (await modal({ title: 'Cancel this message?', body: 'It won’t be sent, and any reminders stop.', ok: 'Cancel message', danger: true })) { try { await ntDb().cancel(k); toast('Cancelled'); } catch (e) { toast(e.message); } ntLoad(); } return;
+    case 'tedit': NS.editKey = k; return render();
+    case 'tcancel': NS.editKey = null; return render();
+    case 'tauto': {
+      const t = NS.templates.find((x) => x.key === k); const on = !t.auto;
+      if (on && !(await modal({ title: `Send “${t.name}” automatically?`, body: `People in “${NT_SEG_NAME[t.audience] || t.audience}” get it ${t.wait_hours} hours after signing up${t.repeat_hours ? `, and again every ${Math.round(t.repeat_hours / 24)} days` : ''}, ${t.max_sends} time${t.max_sends > 1 ? 's' : ''} at most. It stops once they leave the group.`, ok: 'Turn on' }))) return;
+      try { await ntDb().saveTemplate(k, { auto: on }); t.auto = on; toast(on ? 'Automatic sending on' : 'Automatic sending off'); } catch (e) { toast(e.message); }
+      return render();
+    }
+    case 'tsave': {
+      const val = (f) => document.querySelector(`[data-te="${f}"]`).value.trim();
+      const channels = NT_CH.map(([c]) => c).filter((c) => document.querySelector(`[data-tech="${c}"]`).checked);
+      const patch = { name: val('name'), title: val('title'), body: val('body'), cta: val('cta') || null, link: val('link'), channels,
+        wait_hours: Math.max(0, parseInt(val('wait_hours'), 10) || 0), repeat_hours: val('repeat_hours') ? Math.max(1, parseInt(val('repeat_hours'), 10)) : null, max_sends: Math.min(10, Math.max(1, parseInt(val('max_sends'), 10) || 1)) };
+      if (!patch.name || !patch.title || !patch.body) return toast('Add a name, title and message');
+      if (!channels.length) return toast('Choose at least one channel');
+      try { await ntDb().saveTemplate(k, patch); Object.assign(NS.templates.find((t) => t.key === k), patch); NS.editKey = null; if (NS.tpl === k) ntPick(k); toast('Template saved'); } catch (e) { toast(e.message); }
+      return render();
+    }
+  }
+}
+
 function render() {
   if (!S.admin) return;
   nav();
-  $('#main').innerHTML = ({ overview: viewOverview, users: viewUsers, queue: viewQueue, accounts: viewAccounts, cards: viewCards, payments: viewPayments, banks: viewBanks, user: viewUser }[S.view] || viewOverview)();
+  $('#main').innerHTML = ({ overview: viewOverview, users: viewUsers, queue: viewQueue, accounts: viewAccounts, cards: viewCards, payments: viewPayments, notify: viewNotify, banks: viewBanks, user: viewUser }[S.view] || viewOverview)();
+  if (S.view === 'notify') ntBind();
   if (mode === 'demo') $('#main').insertAdjacentHTML('beforeend', '<p class="sub" style="margin-top:24px">Sample users for review. <button class="btn sm ghost" data-a="reset-demo">Reset demo data</button></p>');
   const qi = $('#q'); if (qi) { qi.oninput = () => { S.q = qi.value; const pos = qi.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); }; }
   const fi = $('#filter'); if (fi) fi.onchange = () => { S.filter = fi.value; render(); };
@@ -655,6 +1005,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('button, tr.click'); if (!t) return;
   const d = t.dataset;
   if (d.logout !== undefined) return $('#logout').click();
+  if (d.na) return ntClick(d);
   if (d.go) return go(d.go);
   if (d.user && !e.target.closest('button:not(.click)')) return go('user', { userId: d.user, tab: d.tab || 'profile' });
   if (d.tabbtn) { S.tab = d.tabbtn; return render(); }
