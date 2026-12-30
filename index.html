@@ -1042,9 +1042,12 @@ async function ntClick(d) {
 const CLARITY_URL = 'https://clarity.microsoft.com/projects/view/zrbnvnd2xh/dashboard';
 const UX = { days: 1, loading: false, loaded: false, data: null, err: '' };
 const uxDemo = () => {
-  const day = (d, s) => ({ fetched_at: new Date(Date.now() - d * 864e5).toISOString(), summary: { sessions: s } });
+  const day = (d, s) => ({ fetched_at: new Date(Date.now() - d * 864e5).toISOString(), summary: { sessions: s, users: Math.round(s * 0.62), pagesPerSession: 5 + (d % 3) * 0.6, engagementActive: 130 + d * 3, engagementTotal: 300,
+    rage: { pct: 2 + (d % 4) * 0.6, sessions: Math.round(s * (2 + (d % 4) * 0.6) / 100) }, dead: { pct: 5 + (d % 3), sessions: Math.round(s * (5 + (d % 3)) / 100) }, quickback: { pct: 1.2, sessions: Math.round(s * 0.012) },
+    errorClick: { pct: 0.8, sessions: Math.round(s * 0.008) }, scriptError: { pct: 0.4, sessions: Math.round(s * 0.004) }, excessiveScroll: { pct: 2.1, sessions: Math.round(s * 0.021) },
+    screens: [{ label: 'Home', value: Math.round(s * 0.85) }, { label: 'Verify Phone Number', value: Math.round(s * 0.4) }, { label: 'Basic Information', value: Math.round(s * 0.33) }], os: [{ label: 'iOS', value: Math.round(s * 0.6) }, { label: 'Android', value: Math.round(s * 0.4) }] } });
   return { usedToday: 2, dailyLimit: 10, note: null,
-    history: [day(0, 214), day(1, 198), day(2, 231), day(3, 176), day(4, 162), day(5, 190), day(6, 205)],
+    history: [214, 198, 231, 176, 162, 190, 205, 188, 170, 159, 181, 166, 149, 172, 158, 140, 151, 139, 128, 133].map((n, i) => day(i, n)),
     snapshot: { days: UX.days, fetched_at: new Date(Date.now() - 42 * 6e4).toISOString(), raw: [{ metricName: 'Traffic', information: [{ totalSessionCount: '214', totalBotSessionCount: '0', distantUserCount: '131', PagesPerSessionPercentage: 6.4 }] }],
       summary: { sessions: 214 * UX.days, botSessions: 0, users: 131 * UX.days, pagesPerSession: 6.4, engagementTotal: 312, engagementActive: 148, scrollDepth: 61.5,
         rage: { pct: 3.7, sessions: 8 }, dead: { pct: 6.1, sessions: 13 }, quickback: { pct: 1.4, sessions: 3 }, errorClick: { pct: 0.9, sessions: 2 }, scriptError: { pct: 0.5, sessions: 1 }, excessiveScroll: { pct: 2.3, sessions: 5 },
@@ -1057,7 +1060,7 @@ async function uxLoad(refresh = false) {
     if (mode !== 'live') { await new Promise((r) => setTimeout(r, 250)); UX.data = uxDemo(); UX.err = ''; }
     else {
       const sb = await live.client();
-      const { data, error } = await sb.functions.invoke('clarity-stats', { body: { days: UX.days, refresh } });
+      const { data, error } = await sb.functions.invoke('clarity-stats', { body: { days: UX.days <= 3 ? UX.days : 1, refresh } });
       if (error) {
         let msg = error.message; try { msg = (await error.context?.json())?.error || msg; } catch {}
         throw new Error(/Failed to send|not found|404/i.test(msg) ? 'The clarity-stats function isn’t set up yet. See CLARITY_SETUP.md.' : msg);
@@ -1094,27 +1097,50 @@ function uxFunnel() {
   return `<div class="grid2"><div class="panel"><div class="ph"><h3>Onboarding funnel</h3><span style="flex:1"></span><span class="sub">all ${us.length} customers · from your own data</span></div><div style="padding:14px 16px"><div class="uxbars">${rows}</div><p class="sub" style="margin:10px 0 0">Red figures show the share lost since the step before.</p></div></div>
     <div class="panel"><div class="ph"><h3>Where people stop</h3><span style="flex:1"></span><span class="sub">customers not yet submitted</span></div><div style="padding:14px 16px">${uxBars(stopRows, { aria: 'Where customers stop', wide: true })}<p class="sub" style="margin:10px 0 0">Send these people a reminder from Notifications.</p></div></div></div>`;
 }
+/** Saved 24-hour results, one per UTC day (the latest of each day), newest last. */
+const uxDaily = (hist) => { const by = {}; (hist || []).forEach((h) => { const k = h.fetched_at.slice(0, 10); if (!by[k]) by[k] = h.summary; }); return Object.keys(by).sort().map((k) => ({ day: k, s: by[k] })); };
+/** Adds up saved days into one summary (sessions and counts summed, rates weighted by sessions). */
+function uxCombine(days) {
+  const out = { sessions: 0, users: 0, botSessions: 0 }; let w = 0, pps = 0, act = 0, tot = 0;
+  const sig = {}, lists = { screens: {}, os: {}, devices: {}, countries: {} };
+  days.forEach(({ s }) => {
+    const n = (s.sessions || 0) - (s.botSessions || 0); out.sessions += n; out.users += s.users || 0; w += n;
+    if (s.pagesPerSession != null) pps += s.pagesPerSession * n; if (s.engagementActive != null) act += s.engagementActive * n; if (s.engagementTotal != null) tot += s.engagementTotal * n;
+    ['rage', 'dead', 'quickback', 'errorClick', 'scriptError', 'excessiveScroll'].forEach((k) => { const v = s[k]; if (!v) return; sig[k] = (sig[k] || 0) + (v.sessions != null ? v.sessions : ((v.pct || 0) * n) / 100); });
+    Object.keys(lists).forEach((k) => (s[k] || []).forEach((r) => { lists[k][r.label] = (lists[k][r.label] || 0) + (r.value || 0); }));
+  });
+  if (w) { out.pagesPerSession = pps / w; out.engagementActive = act / w; out.engagementTotal = tot / w; }
+  Object.entries(sig).forEach(([k, v]) => { out[k] = { pct: w ? (v / w) * 100 : null, sessions: Math.round(v) }; });
+  Object.entries(lists).forEach(([k, m]) => { out[k] = Object.entries(m).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 8); });
+  return out;
+}
 function viewUx() {
   if (!UX.loaded && !UX.loading) uxLoad();
-  const d = UX.data, snap = d?.snapshot, s = snap?.summary || {};
-  const controls = `<div class="seg" role="group" aria-label="Clarity time range">${[[1, '24 hours'], [3, '3 days']].map(([k, t]) => `<button data-uxdays="${k}" aria-pressed="${UX.days === k}">${t}</button>`).join('')}</div>
+  const d = UX.data, snap = d?.snapshot;
+  const saved = uxDaily(d?.history);
+  const longRange = UX.days > 3;
+  const inRange = longRange ? saved.slice(-UX.days) : [];
+  const s = longRange ? uxCombine(inRange) : snap?.summary || {};
+  const controls = `<div class="seg" role="group" aria-label="Clarity time range">${[[1, '24 hours'], [3, '3 days'], [7, '7 days'], [15, '15 days'], [30, '30 days']].map(([k, t]) => `<button data-uxdays="${k}" aria-pressed="${UX.days === k}">${t}</button>`).join('')}</div>
     <button class="btn ghost" data-uxrefresh ${UX.loading ? 'disabled' : ''}>${UX.loading ? 'Loading…' : 'Refresh'}</button><a class="btn ghost" href="${CLARITY_URL}" target="_blank" rel="noopener">Open Clarity ↗</a>`;
   let out = header('UX insights', controls);
-  const meta = snap ? `Microsoft Clarity · last ${UX.days === 1 ? '24 hours' : '3 days'} · updated ${agoTxt(snap.fetched_at)} · ${d.usedToday} of ${d.dailyLimit} Clarity calls used in the last 24 hours` : '';
+  const meta = !snap ? '' : longRange
+    ? `Microsoft Clarity · last ${UX.days} days, from ${inRange.length} saved day${inRange.length === 1 ? '' : 's'}${inRange.length < UX.days ? ` (Clarity keeps only 3 days, so one more is saved each night until there are ${UX.days})` : ''}`
+    : `Microsoft Clarity · last ${UX.days === 1 ? '24 hours' : '3 days'} · updated ${agoTxt(snap.fetched_at)} · ${d.usedToday} of ${d.dailyLimit} Clarity calls used in the last 24 hours`;
   if (UX.err) out += `<p class="note" style="margin:0 0 16px">${esc(UX.err)}</p>`;
   if (!snap && !UX.loaded) return out + '<div class="panel empty">Loading…</div>';
   if (snap) {
     // previous day's sessions, for the change figure (one saved result per UTC day)
-    const byDay = {}; (d.history || []).forEach((h) => { const k = h.fetched_at.slice(0, 10); if (!byDay[k]) byDay[k] = h.summary; });
-    const daysList = Object.keys(byDay).sort();
-    const prev = UX.days === 1 && daysList.length > 1 ? byDay[daysList[daysList.length - 2]] : null;
-    const delta = (a, b) => (a == null || !b ? '' : (() => { const p = Math.round(((a - b) / b) * 100); return `<span class="sub">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}% vs day before</span>`; })());
+    const before = longRange ? saved.slice(-UX.days * 2, -UX.days) : [];
+    const prev = UX.days === 1 && saved.length > 1 ? saved[saved.length - 2].s : longRange && before.length === UX.days ? uxCombine(before) : null;
+    const prevLabel = longRange ? `previous ${UX.days} days` : 'day before';
+    const delta = (a, b) => (a == null || !b?.sessions ? '' : (() => { const p = Math.round(((a - b.sessions + (b.botSessions || 0)) / (b.sessions - (b.botSessions || 0))) * 100); return `<span class="sub">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}% vs ${prevLabel}</span>`; })());
     const realSessions = s.sessions != null ? s.sessions - (s.botSessions || 0) : null;
     out += `<p class="sub" style="margin:-6px 0 14px">${esc(meta)}${d.note ? ` · ${esc(d.note)}` : ''}</p>
     <h3 class="uxh">How the app is used</h3>
     <div class="stats">
-      <div class="panel stat"><div class="k">Sessions</div><div class="v">${fmtN(realSessions)}</div>${delta(s.sessions, prev?.sessions)}</div>
-      <div class="panel stat"><div class="k">People</div><div class="v">${fmtN(s.users)}</div><div class="sub">${s.users && realSessions ? `${(realSessions / s.users).toFixed(1)} sessions each` : '&nbsp;'}</div></div>
+      <div class="panel stat"><div class="k">Sessions</div><div class="v">${fmtN(realSessions)}</div>${delta(realSessions, prev)}</div>
+      <div class="panel stat"><div class="k">People</div><div class="v">${fmtN(s.users)}</div><div class="sub">${longRange ? 'daily totals added up: someone back on 2 days counts twice' : s.users && realSessions ? `${(realSessions / s.users).toFixed(1)} sessions each` : '&nbsp;'}</div></div>
       <div class="panel stat"><div class="k">Screens per session</div><div class="v">${s.pagesPerSession == null ? '—' : s.pagesPerSession.toFixed(1)}</div><div class="sub">higher on onboarding is normal</div></div>
       <div class="panel stat"><div class="k">Engagement time</div><div class="v">${fmtSecs(s.engagementActive)}</div><div class="sub">active · ${fmtSecs(s.engagementTotal)} in total</div></div>
     </div>
@@ -1129,15 +1155,15 @@ function viewUx() {
       <div class="panel"><div class="ph"><h3>Devices</h3></div><div style="padding:14px 16px">${uxBars(s.os?.length ? s.os : s.devices, { total: (s.os?.length ? s.os : s.devices || []).reduce((n, r) => n + (r.value || 0), 0), aria: 'Sessions by operating system' })}
         ${s.countries?.length ? `<p class="sub" style="margin:14px 0 6px;font-weight:600">Countries</p>${uxBars(s.countries.slice(0, 5), { aria: 'Sessions by country' })}` : ''}</div></div>
     </div>`;
-    if (daysList.length > 1) {
-      const last = daysList.slice(-14).map((k) => ({ label: new Date(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), value: byDay[k].sessions }));
+    if (saved.length > 1) {
+      const last = saved.slice(-Math.max(UX.days, 7)).map(({ day: k, s: x }) => ({ label: new Date(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), value: (x.sessions || 0) - (x.botSessions || 0) }));
       const max = Math.max(...last.map((x) => x.value || 0), 1);
-      out += `<div class="panel" style="margin-top:16px"><div class="ph"><h3>Sessions per day</h3><span style="flex:1"></span><span class="sub">one Clarity result saved per day you open this page</span></div>
+      out += `<div class="panel" style="margin-top:16px"><div class="ph"><h3>Sessions per day</h3><span style="flex:1"></span><span class="sub">one Clarity result saved each night</span></div>
         <div class="uxcols" role="list" aria-label="Sessions per day">${last.map((x) => `<div class="c" role="listitem" title="${esc(`${x.label}: ${fmtN(x.value)} sessions`)}"><span class="n">${fmtN(x.value)}</span><span class="b" style="height:${Math.max(3, ((x.value || 0) / max) * 120)}px"></span><span class="sub">${esc(x.label)}</span></div>`).join('')}</div></div>`;
     }
   }
   out += `<h3 class="uxh" style="margin-top:22px">Onboarding</h3>${uxFunnel()}`;
-  if (snap?.raw) out += `<details class="panel" style="margin-top:16px;padding:12px 16px"><summary class="sub" style="cursor:pointer">Raw data from Clarity</summary><pre style="white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto">${esc(JSON.stringify(snap.raw, null, 2))}</pre></details>`;
+  if (snap?.raw && !longRange) out += `<details class="panel" style="margin-top:16px;padding:12px 16px"><summary class="sub" style="cursor:pointer">Raw data from Clarity</summary><pre style="white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto">${esc(JSON.stringify(snap.raw, null, 2))}</pre></details>`;
   return out;
 }
 
